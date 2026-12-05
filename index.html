@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.2
+  Leave Count Application v2.3
+  v2.3: UI/UX makeover (design only) — premium blue/purple glassmorphism applied to every page; redesigned
+        Home Page (header, clock card, Leave Summary, cards, theme selector, footer). A CSS layer was appended
+        at the end of <style>; Home markup restyled; a read-only summary script added at the end of <body>.
+        No existing function, id, handler, calculation or data key was changed.
   v2.2: Overtime — নতুন Duty Type: Supervisor, Blank Filter and Slide, Q.A.D (হাজিরা রেট, Duty Type বাছাই, History filter সহ)। পুরনো data অপরিবর্তিত।
   v2.1: Cloud sync — নতুন ইনস্টলে theme/year সেটিংকে data ধরা বন্ধ (প্রম্পট ছাড়াই ক্লাউড data ফেরত), বড় data এর জন্য সাইজ চেক।
   (older notes below)
@@ -1120,6 +1124,373 @@
       border-color: var(--accent) !important;
     }
 
+    /* =====================================================================
+       UI/UX MAKEOVER v3.0 — DESIGN-ONLY LAYER
+       Premium blue/purple glassmorphism. Appended AFTER the original styles:
+       it only restyles existing classes/ids. No JS, IDs, handlers or data touched.
+       ===================================================================== */
+    :root, [data-theme="light"] {
+      --ui-grad: linear-gradient(135deg, #0b1f8f 0%, #1d4ed8 46%, #6d3df0 100%);
+      --ui-card: rgba(255,255,255,0.80);
+      --ui-card-border: rgba(255,255,255,0.95);
+      --ui-shadow: 0 10px 28px rgba(60,80,200,0.13), 0 2px 6px rgba(60,80,200,0.06);
+      --ui-inset: rgba(238,243,255,0.9);
+      --ui-page: linear-gradient(180deg, #e3ecff 0%, #edf0ff 48%, #f2eaff 100%);
+      --ui-seg: rgba(255,255,255,0.7);
+      --ui-ring: rgba(76,70,230,0.16);
+    }
+    [data-theme="dark"] {
+      --ui-grad: linear-gradient(135deg, #0a1560 0%, #1e40af 48%, #5b2bd1 100%);
+      --ui-card: rgba(30,41,59,0.86);
+      --ui-card-border: rgba(148,163,184,0.18);
+      --ui-shadow: 0 10px 28px rgba(0,0,0,0.38), 0 2px 6px rgba(0,0,0,0.2);
+      --ui-inset: rgba(15,23,42,0.6);
+      --ui-page: linear-gradient(180deg, #0a1124 0%, #0f1a36 52%, #170f30 100%);
+      --ui-seg: rgba(15,23,42,0.55);
+      --ui-ring: rgba(129,140,248,0.28);
+    }
+    [data-theme="glass"] {
+      --ui-grad: linear-gradient(135deg, rgba(15,28,107,0.86) 0%, rgba(29,78,216,0.82) 48%, rgba(109,61,240,0.84) 100%);
+      --ui-card: rgba(255,255,255,0.46);
+      --ui-card-border: rgba(255,255,255,0.72);
+      --ui-shadow: 0 10px 30px rgba(90,120,220,0.2), inset 0 1px 0 rgba(255,255,255,0.85);
+      --ui-inset: rgba(255,255,255,0.5);
+      --ui-seg: rgba(255,255,255,0.5);
+      --ui-ring: rgba(76,70,230,0.2);
+    }
+    body:not([data-theme="glass"]) { background: var(--ui-page); }
+    @keyframes uiRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes uiPop  { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+
+    /* ---------- shared: top bar of every inner page ---------- */
+    .topbar {
+      background: var(--ui-grad);
+      border-bottom: none;
+      border-radius: 0 0 26px 26px;
+      padding: 15px 16px 17px;
+      box-shadow: 0 10px 26px rgba(40,60,190,0.28);
+      position: sticky; top: 0; z-index: 100; overflow: hidden;
+    }
+    .topbar::before {
+      content: ''; position: absolute; width: 170px; height: 170px; border-radius: 50%;
+      background: rgba(255,255,255,0.09); top: -90px; right: -30px; pointer-events: none;
+    }
+    .topbar > * { position: relative; }
+    .topbar-title { color: #fff; font-size: 18px; font-weight: 800; letter-spacing: 0.2px; text-shadow: 0 1px 8px rgba(0,0,0,0.18); }
+    .topbar .icon-btn {
+      background: rgba(255,255,255,0.2) !important; color: #fff !important;
+      border: 1px solid rgba(255,255,255,0.3); border-radius: 13px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .topbar .icon-btn svg { stroke: currentColor; }
+    .topbar .active-year-badge { background: rgba(255,255,255,0.92) !important; color: #1d4ed8 !important; border-radius: 999px !important; padding: 5px 12px !important; box-shadow: 0 4px 12px rgba(0,0,0,0.14); }
+    [data-theme="glass"] .topbar {
+      background: var(--ui-grad) !important;
+      border-bottom: none !important;
+      backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+    }
+    .page-content { padding-top: 18px; }
+
+    /* ---------- shared: cards ---------- */
+    body:not([data-theme="glass"]) .card,
+    body:not([data-theme="glass"]) .stat-card {
+      background: var(--ui-card);
+      border: 1px solid var(--ui-card-border);
+      box-shadow: var(--ui-shadow);
+    }
+    .card { border-radius: 24px; padding: 18px; }
+    .stat-card { border-radius: 18px; }
+    .card-title { font-size: 11.5px; letter-spacing: 1.1px; color: var(--text-secondary); }
+    .card-title svg { filter: drop-shadow(0 2px 4px rgba(26,86,219,0.25)); }
+    .page.active .card { animation: uiRise 0.45s ease backwards; }
+    .page.active .card:nth-child(2) { animation-delay: 0.05s; }
+    .page.active .card:nth-child(3) { animation-delay: 0.1s; }
+    .page.active .card:nth-child(4) { animation-delay: 0.15s; }
+
+    /* ---------- shared: forms & buttons ---------- */
+    .form-input, .form-select { border-radius: 14px; border-width: 1.5px; }
+    body:not([data-theme="glass"]) .form-input,
+    body:not([data-theme="glass"]) .form-select { background: var(--ui-inset); }
+    .form-input:focus, .form-select:focus { border-color: #4f46e5; box-shadow: 0 0 0 4px var(--ui-ring); }
+    .form-label { letter-spacing: 0.7px; }
+    .btn { border-radius: 16px; letter-spacing: 0.3px; }
+    .btn-primary { background: linear-gradient(135deg, #1d4ed8 0%, #6d3df0 100%); box-shadow: 0 10px 22px rgba(79,70,229,0.34); }
+    .btn-danger  { background: linear-gradient(135deg, #e11d48, #f43f5e); box-shadow: 0 8px 18px rgba(225,29,72,0.28); }
+    .emp-edit-btn { border-radius: 999px; }
+    .month-save-btn { border-radius: 8px; }
+
+    /* ---------- shared: lists, stats, progress ---------- */
+    body:not([data-theme="glass"]) .month-item,
+    body:not([data-theme="glass"]) .hist-item { background: var(--ui-inset); border-color: var(--ui-card-border); }
+    .month-item, .hist-item { border-radius: 16px; }
+    .month-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }   /* lets the two columns shrink on very narrow phones */
+    .month-item { min-width: 0; }
+    .month-header { min-width: 0; }
+    .month-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .month-save-btn { margin-left: auto; }
+    .hist-icon { border-radius: 14px; }
+    .del-btn { border-radius: 10px; }
+    .year-badge { border-radius: 999px; }
+    .progress-bar { height: 10px; background: rgba(100,116,139,0.18); }
+    .progress-fill { background: linear-gradient(90deg, #3b82f6, #6d3df0); box-shadow: 0 0 10px rgba(79,70,229,0.4); }
+    .stat-value { letter-spacing: -0.5px; }
+    .shift-opt, .running-opt { border-radius: 13px; }
+    .ot-hero {
+      border-radius: 26px; position: relative; overflow: hidden;
+      box-shadow: 0 14px 30px rgba(60,60,220,0.34);
+    }
+    .ot-hero::after {
+      content: ''; position: absolute; width: 180px; height: 180px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); right: -50px; top: -70px; pointer-events: none;
+    }
+    .ot-hero > * { position: relative; z-index: 1; }
+
+    /* ---------- contact page ---------- */
+    .contact-hero {
+      background: linear-gradient(145deg, #0b1f8f 0%, #1d4ed8 52%, #6d3df0 100%);
+      border-radius: 28px; box-shadow: 0 16px 34px rgba(60,70,220,0.35);
+      position: relative; overflow: hidden;
+    }
+    .contact-hero::before {
+      content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); top: -90px; right: -70px; pointer-events: none;
+    }
+    .contact-hero > * { position: relative; }
+    .tg-btn { box-shadow: 0 8px 20px rgba(0,0,0,0.18); }
+
+    /* ---------- popups & toast ---------- */
+    #yearPickerModal, #confirmModal { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    #yearPickerModal > div, #confirmModal > div {
+      border-radius: 26px !important;
+      border: 1px solid var(--ui-card-border);
+      box-shadow: 0 24px 60px rgba(20,30,100,0.35) !important;
+      animation: uiPop 0.25s ease both;
+    }
+    .toast { border-radius: 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+    /* ---------- splash polish ---------- */
+    .splash-btn { box-shadow: 0 12px 32px rgba(0,0,0,0.28), 0 0 0 6px rgba(255,255,255,0.12); }
+    .splash-logo { border-radius: 28px; }
+
+    /* =====================================================================
+       HOME PAGE
+       ===================================================================== */
+    #home { background: transparent; }
+    #home > * { flex-shrink: 0; }   /* the page scrolls; sections must never be squashed */
+    #home::-webkit-scrollbar { display: none; }
+
+    .home-header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      background: var(--ui-grad);
+      border-radius: 0 0 38px 38px;
+      padding: 24px 18px 50px;
+      box-shadow: 0 14px 34px rgba(40,60,200,0.32);
+    }
+    .home-header::before { width: 240px; height: 240px; top: -100px; right: -70px; background: rgba(255,255,255,0.09); }
+    .home-header::after {
+      content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.14), rgba(255,255,255,0) 70%);
+      bottom: -120px; left: -60px; pointer-events: none;
+    }
+    .home-head-text { position: relative; z-index: 1; min-width: 0; }
+    .home-greeting { font-size: 13.5px; opacity: 0.92; font-weight: 600; margin-bottom: 5px; overflow-wrap: anywhere; }
+    .home-title { font-size: 33px; font-weight: 900; letter-spacing: -1px; text-shadow: 0 3px 16px rgba(0,0,0,0.22); }
+    .home-subtitle { font-size: 13px; opacity: 0.82; margin-top: 6px; }
+
+    .home-clock-card {
+      position: relative; z-index: 1; flex-shrink: 0;
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.32);
+      border-radius: 20px; padding: 10px 12px;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 22px rgba(10,20,110,0.22), inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .home-clock-ico {
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.22); color: #fff;
+    }
+    .home-clock-txt { text-align: right; }
+    #clockTime { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: 0.6px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #clockDate { font-size: 10.5px; color: rgba(255,255,255,0.82); margin-top: 3px; font-weight: 600; white-space: nowrap; }
+
+    /* leave summary */
+    .home-summary {
+      position: relative; z-index: 3;
+      margin: -30px 14px 14px;
+      border-radius: 28px; padding: 16px 14px 12px;
+      background: var(--ui-card);
+      border: 1px solid var(--ui-card-border);
+      box-shadow: var(--ui-shadow);
+      backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%);
+      animation: uiRise 0.5s ease backwards;
+    }
+    .hs-main { display: flex; align-items: center; gap: 10px; }
+    .hs-illus { flex-shrink: 0; filter: drop-shadow(0 6px 10px rgba(40,70,200,0.25)); }
+    .hs-total { flex: 1; min-width: 0; padding-left: 10px; border-left: 1.5px solid rgba(100,116,170,0.28); }
+    .hs-label { font-size: 11.5px; font-weight: 800; color: var(--text); opacity: 0.85; }
+    .hs-big { display: flex; align-items: baseline; gap: 4px; color: #1d4ed8; font-weight: 900; line-height: 1.05; margin-top: 2px; }
+    .hs-big span { font-size: 34px; letter-spacing: -1px; }
+    .hs-big small { font-size: 14px; font-weight: 800; }
+    [data-theme="dark"] .hs-big { color: #93c5fd; }
+    .hs-types { display: flex; flex-shrink: 0; }
+    .hs-type { display: flex; flex-direction: column; align-items: center; padding: 0 8px; border-left: 1.5px solid rgba(100,116,170,0.28); min-width: 46px; }
+    .hs-tl { font-size: 10.5px; font-weight: 800; }
+    .hs-tv { font-size: 22px; font-weight: 900; line-height: 1.15; margin-top: 3px; position: relative; padding-bottom: 5px; }
+    .hs-tv::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 26px; height: 3px; border-radius: 3px; transform: translateX(-50%); background: currentColor; opacity: 0.9; }
+    .hs-annual  { color: #1d4ed8; } .hs-medical { color: #059669; } .hs-casual { color: #ea580c; }
+    [data-theme="dark"] .hs-annual  { color: #60a5fa; }
+    [data-theme="dark"] .hs-medical { color: #34d399; }
+    [data-theme="dark"] .hs-casual  { color: #fb923c; }
+    .hs-foot { margin-top: 12px; }
+    .hs-bar { height: 7px; border-radius: 99px; background: rgba(100,116,170,0.2); overflow: hidden; }
+    .hs-bar-fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #3b82f6, #6d3df0); transition: width 0.6s ease; }
+    .hs-foot-txt { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+    .hs-foot-txt b { color: var(--text); font-weight: 900; }
+
+    /* navigation cards */
+    .home-cards { padding: 0 14px 4px; }
+    .nav-card {
+      --tint: rgba(59,130,246,0.18); --tint2: rgba(59,130,246,0.30); --ico: #1d4ed8;
+      border-radius: 24px; padding: 14px 14px; margin-bottom: 12px; gap: 14px;
+      border: 1px solid var(--ui-card-border);
+      background: linear-gradient(115deg, var(--ui-card) 0%, var(--ui-card) 38%, var(--tint) 100%);
+      box-shadow: var(--ui-shadow);
+      overflow: hidden;
+      animation: uiRise 0.5s ease backwards;
+    }
+    .nav-card::after {
+      content: ''; position: absolute; right: -40px; bottom: -60px; width: 190px; height: 120px;
+      border-radius: 50%; background: var(--tint); opacity: 0.8; pointer-events: none;
+    }
+    .nav-card > *:not(.ripple) { position: relative; z-index: 1; }   /* never touch the touch-ripple span (it must stay position:absolute) */
+    .nav-card:nth-child(1) { animation-delay: 0.05s; } .nav-card:nth-child(2) { animation-delay: 0.1s; }
+    .nav-card:nth-child(3) { animation-delay: 0.15s; } .nav-card:nth-child(4) { animation-delay: 0.2s; }
+    .nav-card:active { transform: scale(0.985); }
+    .nc-ot      { --tint: rgba(16,185,129,0.20); --tint2: rgba(16,185,129,0.32); --ico: #059669; }
+    .nc-data    { --tint: rgba(244,63,94,0.16);  --tint2: rgba(244,63,94,0.28);  --ico: #e11d48; }
+    .nc-contact { --tint: rgba(124,58,237,0.18); --tint2: rgba(124,58,237,0.30); --ico: #7c3aed; }
+    .nav-card-icon {
+      width: 58px; height: 58px; border-radius: 18px;
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8) !important;
+      box-shadow: 0 10px 20px rgba(29,78,216,0.35), inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .nc-ot .nav-card-icon      { background: linear-gradient(145deg, #34d399, #059669) !important; box-shadow: 0 10px 20px rgba(5,150,105,0.35), inset 0 1px 0 rgba(255,255,255,0.4); }
+    .nc-data .nav-card-icon    { background: linear-gradient(145deg, #fb7185, #e11d48) !important; box-shadow: 0 10px 20px rgba(225,29,72,0.33), inset 0 1px 0 rgba(255,255,255,0.4); }
+    .nc-contact .nav-card-icon { background: linear-gradient(145deg, #8b5cf6, #6d28d9) !important; box-shadow: 0 10px 20px rgba(109,40,217,0.35), inset 0 1px 0 rgba(255,255,255,0.4); }
+    .nav-card-text { min-width: 0; }
+    .nav-card-text h3 { font-size: 16.5px; font-weight: 900; letter-spacing: -0.2px; margin-bottom: 4px; }
+    .nav-card-text p { font-size: 12px; line-height: 1.35; font-weight: 500; }
+    .nav-card-chevron {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--tint2); color: var(--ico);
+    }
+    [data-theme="glass"] .nav-card {
+      background: linear-gradient(115deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.4) 40%, var(--tint) 100%) !important;
+    }
+    [data-theme="dark"] .nav-card { background: linear-gradient(115deg, #1e293b 0%, #1e293b 36%, var(--tint) 100%); }
+    [data-theme="dark"] .nc-leave .nav-card-chevron { color: #93c5fd; }
+    [data-theme="dark"] .nc-ot .nav-card-chevron { color: #6ee7b7; }
+    [data-theme="dark"] .nc-data .nav-card-chevron { color: #fda4af; }
+    [data-theme="dark"] .nc-contact .nav-card-chevron { color: #c4b5fd; }
+
+    /* theme selector */
+    .theme-card {
+      margin: 4px 14px 14px; padding: 14px;
+      border-radius: 24px; gap: 10px; flex-wrap: nowrap;
+      border: 1px solid var(--ui-card-border);
+      box-shadow: var(--ui-shadow);
+    }
+    body:not([data-theme="glass"]) .theme-card { background: var(--ui-card); }
+    .theme-label { gap: 10px; flex: 1 1 0; min-width: 0; }
+    .theme-ico {
+      width: 38px; height: 38px; border-radius: 13px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; background: linear-gradient(145deg, #3b82f6, #6d3df0);
+      box-shadow: 0 8px 16px rgba(79,70,229,0.3);
+    }
+    .theme-label-txt { display: flex; flex-direction: column; min-width: 0; }
+    .theme-label-txt b { font-size: 15px; font-weight: 900; color: var(--text); }
+    .theme-label-txt small { font-size: 10.5px; color: var(--text-secondary); font-weight: 500; margin-top: 1px; }
+    .theme-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ui-seg); border: 1px solid var(--ui-card-border); flex: 0 0 auto; margin-left: auto; }
+    .seg-btn {
+      position: relative; display: flex; align-items: center; gap: 5px;
+      padding: 9px 10px; border-radius: 999px; cursor: pointer;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap;
+      border: 2px solid transparent !important;
+      background: transparent !important; color: var(--text) !important;
+      transition: background 0.25s, color 0.25s, box-shadow 0.25s, transform 0.15s;
+    }
+    #btn-theme-light svg { color: #f59e0b; } #btn-theme-dark svg { color: #4f46e5; } #btn-theme-glass svg { color: #7c3aed; }
+    body[data-theme="light"] #btn-theme-light,
+    body[data-theme="dark"]  #btn-theme-dark,
+    body[data-theme="glass"] #btn-theme-glass {
+      background: linear-gradient(135deg, #2563eb, #6d3df0) !important; color: #fff !important;
+      border-color: rgba(255,255,255,0.55) !important;
+      box-shadow: 0 8px 18px rgba(79,70,229,0.42), 0 0 0 2px rgba(109,61,240,0.35);
+    }
+    body[data-theme="light"] #btn-theme-light svg,
+    body[data-theme="dark"]  #btn-theme-dark svg,
+    body[data-theme="glass"] #btn-theme-glass svg { color: #fff; }
+    body[data-theme="light"] #btn-theme-light::after,
+    body[data-theme="dark"]  #btn-theme-dark::after,
+    body[data-theme="glass"] #btn-theme-glass::after {
+      content: ''; position: absolute; top: -6px; right: -3px; width: 15px; height: 15px; border-radius: 50%;
+      background: #4f46e5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center/9px no-repeat;
+      border: 2px solid #fff;
+    }
+    .seg-btn:active { transform: scale(0.95); }
+
+    /* footer */
+    .home-footer {
+      margin-top: auto; text-align: center; color: #fff;
+      background: var(--ui-grad);
+      border-radius: 50% 50% 0 0 / 26px 26px 0 0;
+      padding: 30px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+      position: relative; overflow: hidden;
+    }
+    .home-footer::before {
+      content: ''; position: absolute; width: 200px; height: 200px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); left: -70px; bottom: -110px; pointer-events: none;
+    }
+    .hf-dev { font-size: 13.5px; font-weight: 800; letter-spacing: 0.3px; position: relative; }
+    .hf-meta { display: flex; align-items: center; justify-content: center; gap: 7px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; font-weight: 600; opacity: 0.92; position: relative; }
+    .hf-sep { opacity: 0.6; }
+
+    @media (max-width: 380px) {
+      .month-item { padding: 10px 8px; }
+      .month-header { gap: 3px; }
+      .month-name { font-size: 9.5px; letter-spacing: 0; }
+      .month-save-btn { padding: 4px 6px; font-size: 8.5px; gap: 2px; }
+    }
+    @media (max-width: 430px) {
+      .home-title { font-size: 30px; white-space: nowrap; }
+      .home-clock-ico { display: none; }
+      .home-clock-card { padding: 10px 12px; }
+      .theme-card { flex-wrap: wrap; }
+      .theme-label { flex: 1 1 100%; }
+      .theme-seg { margin-left: 0; width: 100%; justify-content: space-between; }
+      .seg-btn { flex: 1; justify-content: center; }
+    }
+    @media (max-width: 370px) {
+      .home-title { font-size: 29px; }
+      .hs-illus { display: none; }
+      .hs-total { border-left: none; padding-left: 2px; }
+      .hs-big span { font-size: 30px; }
+      .hs-type { padding: 0 6px; min-width: 40px; }
+      .hs-tv { font-size: 20px; }
+      .nav-card-icon { width: 52px; height: 52px; }
+      .nav-card-text h3 { font-size: 15.5px; }
+      #clockTime { font-size: 14.5px; }
+      .home-clock-ico { display: none; }
+      .seg-btn { padding: 8px 9px; font-size: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page.active .card, .nav-card, .home-summary, #yearPickerModal > div, #confirmModal > div { animation: none !important; }
+    }
+
   </style>
 </head>
 <body>
@@ -1158,22 +1529,63 @@
 
 <!-- ======== HOME ======== -->
 <div id="home" class="page">
-  <div class="home-header" style="display:flex;justify-content:space-between;align-items:flex-start;">
-    <div>
+  <div class="home-header">
+    <div class="home-head-text">
       <div class="home-greeting" id="homeGreeting">Hello, Welcome Back</div>
       <div class="home-title">Leave Count</div>
       <div class="home-subtitle">Your leave &amp; overtime manager</div>
     </div>
-    <div style="text-align:right;flex-shrink:0;margin-left:12px;background:rgba(255,255,255,0.12);border-radius:12px;padding:10px 12px;border:1px solid rgba(255,255,255,0.2);">
-      <div id="clockTime" style="font-size:18px;font-weight:900;color:white;letter-spacing:1.5px;line-height:1.1;font-variant-numeric:tabular-nums;"></div>
-      <div id="clockDate" style="font-size:10px;color:rgba(255,255,255,0.75);margin-top:4px;font-weight:600;letter-spacing:0.3px;"></div>
+    <div class="home-clock-card">
+      <div class="home-clock-ico">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </div>
+      <div class="home-clock-txt">
+        <div id="clockTime"></div>
+        <div id="clockDate"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leave summary (display only — values are read from the existing leave data) -->
+  <div class="home-summary" id="homeSummary">
+    <div class="hs-main">
+      <div class="hs-illus" aria-hidden="true">
+        <svg width="54" height="54" viewBox="0 0 64 64" fill="none">
+          <defs>
+            <linearGradient id="hsG1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+            <linearGradient id="hsG2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d3df0"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient>
+          </defs>
+          <rect x="6" y="10" width="42" height="42" rx="9" fill="#fff" stroke="#c7d6fb" stroke-width="2"/>
+          <path d="M6 19a9 9 0 0 1 9-9h24a9 9 0 0 1 9 9v4H6z" fill="url(#hsG1)"/>
+          <rect x="16" y="4" width="4" height="11" rx="2" fill="#1e3a8a"/><rect x="34" y="4" width="4" height="11" rx="2" fill="#1e3a8a"/>
+          <g fill="#c7d6fb"><rect x="13" y="29" width="6" height="5" rx="1.5"/><rect x="24" y="29" width="6" height="5" rx="1.5"/><rect x="35" y="29" width="6" height="5" rx="1.5"/><rect x="13" y="38" width="6" height="5" rx="1.5"/><rect x="24" y="38" width="6" height="5" rx="1.5"/></g>
+          <circle cx="46" cy="44" r="14" fill="url(#hsG2)" stroke="#fff" stroke-width="3"/>
+          <circle cx="46" cy="44" r="9.5" fill="#fff"/>
+          <path d="M46 38.5V44l4 2.5" stroke="#1d4ed8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="hs-total">
+        <div class="hs-label">Total Leaves</div>
+        <div class="hs-big"><span id="hsTotal">41</span><small>Days</small></div>
+      </div>
+      <div class="hs-types">
+        <div class="hs-type hs-annual"><span class="hs-tl">Annual</span><span class="hs-tv" id="hsAnnual">17</span></div>
+        <div class="hs-type hs-medical"><span class="hs-tl">Medical</span><span class="hs-tv" id="hsMedical">14</span></div>
+        <div class="hs-type hs-casual"><span class="hs-tl">Casual</span><span class="hs-tv" id="hsCasual">10</span></div>
+      </div>
+    </div>
+    <div class="hs-foot">
+      <div class="hs-bar"><div class="hs-bar-fill" id="hsBar"></div></div>
+      <div class="hs-foot-txt"><span>Used <b id="hsUsed">0</b> days</span><span>Remaining <b id="hsRemain">41</b> days</span></div>
     </div>
   </div>
 
   <div class="home-cards">
-    <div class="nav-card" onclick="showPage('leave')">
-      <div class="nav-card-icon" style="background:#dbeafe;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1e40af" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="nav-card nc-leave" onclick="showPage('leave')">
+      <div class="nav-card-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2.5"/>
           <line x1="16" y1="2" x2="16" y2="6"/>
           <line x1="8" y1="2" x2="8" y2="6"/>
@@ -1189,9 +1601,9 @@
       </div>
     </div>
 
-    <div class="nav-card" onclick="showPage('overtime')">
-      <div class="nav-card-icon" style="background:#dcfce7;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="nav-card nc-ot" onclick="showPage('overtime')">
+      <div class="nav-card-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="10"/>
           <polyline points="12 6 12 12 16 14"/>
         </svg>
@@ -1205,9 +1617,9 @@
       </div>
     </div>
 
-    <div class="nav-card" onclick="showPage('dataio')">
-      <div class="nav-card-icon" style="background:#fce7f3;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#be185d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="nav-card nc-data" onclick="showPage('dataio')">
+      <div class="nav-card-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="17 8 12 3 7 8"/>
           <line x1="12" y1="3" x2="12" y2="15"/>
@@ -1215,17 +1627,18 @@
       </div>
       <div class="nav-card-text">
         <h3>Data Import / Export</h3>
-        <p>Clipboard দিয়ে Backup Copy ও Restore করুন</p>
+        <p>Backup &amp; Restore via Clipboard or Google Login</p>
       </div>
       <div class="nav-card-chevron">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
       </div>
     </div>
 
-    <div class="nav-card" onclick="showPage('contact')">
-      <div class="nav-card-icon" style="background:#e0f2fe;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0369a1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <div class="nav-card nc-contact" onclick="showPage('contact')">
+      <div class="nav-card-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          <line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/>
         </svg>
       </div>
       <div class="nav-card-text">
@@ -1238,29 +1651,37 @@
     </div>
   </div>
 
-  <div class="theme-card" style="margin:0 14px 16px;">
+  <div class="theme-card">
     <div class="theme-label">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-        <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-      </svg>
-      Theme
+      <span class="theme-ico">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/>
+          <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.96 6.01 17.46 2 12 2z"/>
+        </svg>
+      </span>
+      <span class="theme-label-txt"><b>Theme</b><small>Choose your favorite theme</small></span>
     </div>
-    <div style="display:flex;gap:7px;">
-      <button id="btn-theme-light" onclick="setTheme('light')" style="padding:7px 12px;border-radius:20px;border:2px solid var(--border);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    <div class="theme-seg">
+      <button id="btn-theme-light" class="seg-btn" onclick="setTheme('light')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         Light
       </button>
-      <button id="btn-theme-dark" onclick="setTheme('dark')" style="padding:7px 12px;border-radius:20px;border:2px solid var(--border);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <button id="btn-theme-dark" class="seg-btn" onclick="setTheme('dark')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         Dark
       </button>
-      <button id="btn-theme-glass" onclick="setTheme('glass')" style="padding:7px 12px;border-radius:20px;border:2px solid var(--border);background:var(--input-bg);color:var(--text);font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:5px;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M12 2c2.76 0 5 4.48 5 10s-2.24 10-5 10"/><path d="M2 12h20"/></svg>
+      <button id="btn-theme-glass" class="seg-btn" onclick="setTheme('glass')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M12 2c2.76 0 5 4.48 5 10s-2.24 10-5 10"/><path d="M2 12h20"/></svg>
         Glass
       </button>
+    </div>
+  </div>
+
+  <div class="home-footer">
+    <div class="hf-dev">Developed by Rakib Hossain</div>
+    <div class="hf-meta">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+      <span>Telegram: @rakiib</span><span class="hf-sep">|</span><span>Version: 9.0.X</span>
     </div>
   </div>
 </div><!-- /home -->
@@ -1486,12 +1907,12 @@
       <!-- Second row: Supervisor / Blank Filter &amp; Slide / Q.A.D (same design as first row) -->
       <div style="display:flex;align-items:stretch;gap:5px;margin-top:5px;">
         <!-- Supervisor -->
-        <div id="rateRow-supervisor" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--input-bg);border:1.5px solid var(--border);border-radius:8px;padding:5px 5px 4px;transition:border-color 0.2s;min-width:0;">
+        <div id="rateRow-skell" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--input-bg);border:1.5px solid var(--border);border-radius:8px;padding:5px 5px 4px;transition:border-color 0.2s;min-width:0;">
           <div style="display:flex;align-items:center;gap:3px;">
             <span style="width:6px;height:6px;border-radius:50%;background:#65a30d;flex-shrink:0;display:inline-block;"></span>
             <span style="font-size:8.5px;font-weight:800;color:#65a30d;white-space:nowrap;">Supervisor</span>
           </div>
-          <input id="rate-supervisor" type="number" min="0" placeholder="0" readonly oninput="calcDutyEarnings()"
+          <input id="rate-skell" type="number" min="0" placeholder="0" readonly oninput="calcDutyEarnings()"
             style="width:100%;padding:0;font-size:12px;font-weight:900;border:none;background:transparent;text-align:center;outline:none;color:var(--text);min-width:0;-moz-appearance:textfield;">
         </div>
         <!-- Blank Filter &amp; Slide -->
@@ -1598,7 +2019,7 @@
             <div style="font-size:10px;font-weight:800;color:var(--text);">Extra Others</div>
             <span class="dt-check" style="position:absolute;top:4px;right:5px;width:14px;height:14px;border-radius:50%;background:var(--border);color:transparent;font-size:8px;font-weight:900;display:flex;align-items:center;justify-content:center;">✓</span>
           </div>
-          <div class="duty-type-btn" id="dt-supervisor" onclick="selectDutyType('supervisor')"
+          <div class="duty-type-btn" id="dt-skell" onclick="selectDutyType('skell')"
             style="padding:11px 6px;border-radius:10px;text-align:center;cursor:pointer;border:2px solid var(--border);background:var(--input-bg);transition:all 0.2s;position:relative;">
             <div style="width:9px;height:9px;border-radius:50%;background:#65a30d;margin:0 auto 5px;"></div>
             <div style="font-size:10px;font-weight:800;color:var(--text);">Supervisor</div>
@@ -1701,11 +2122,11 @@
           Extra Others
           <span id="count-extra" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
         </button>
-        <button id="filter-supervisor" onclick="setOTFilter('supervisor')"
+        <button id="filter-skell" onclick="setOTFilter('skell')"
           style="padding:10px 4px;border-radius:10px;border:2px solid #ecfccb;background:#ecfccb;color:#65a30d;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
           <span style="width:8px;height:8px;border-radius:50%;background:#65a30d;display:inline-block;"></span>
           Supervisor
-          <span id="count-supervisor" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
+          <span id="count-skell" style="font-size:10px;font-weight:900;opacity:0.85;">0 টা</span>
         </button>
         <button id="filter-blank" onclick="setOTFilter('blank')"
           style="padding:10px 4px;border-radius:10px;border:2px solid #fce7f3;background:#fce7f3;color:#db2777;font-size:11px;font-weight:800;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:3px;">
@@ -2565,10 +2986,14 @@ function setDutyNature(nature) {
   const hrsEl = document.getElementById('otHours');
   if (hrsEl) {
     if (nature === 'holiday') {
-      if (prevNature !== 'holiday') _normalHoursStash = hrsEl.value;
-      hrsEl.value = HOLIDAY_HOURS;
-      hrsEl.readOnly = true;
-      hrsEl.style.opacity = '0.75';
+      // v2.5: Holiday defaults to 16 hours but the field stays editable (e.g. 8h or any other value).
+      // The default is applied only when switching INTO Holiday, so a typed value is never reset.
+      if (prevNature !== 'holiday') {
+        _normalHoursStash = hrsEl.value;
+        hrsEl.value = HOLIDAY_HOURS;
+      }
+      hrsEl.readOnly = false;
+      hrsEl.style.opacity = '';
     } else {
       if (prevNature === 'holiday') hrsEl.value = _normalHoursStash;
       hrsEl.readOnly = false;
@@ -2647,6 +3072,9 @@ function renderRunningBadges() {
 function autoCalcHours() {
   const el = document.getElementById('otHours');
   if (!el) return;
+  // BUG FIX v2.4: in Holiday mode the hours (default 16, user-editable) must not be overwritten
+  // when a Running Shift is toggled.
+  if (curDutyNature === 'holiday') return;
   const current = parseFloat(el.value);
   // Auto-fill only if field is empty, or current value is a clean multiple of 8 (was auto-filled before)
   const isAutoFilled = !el.value || (!isNaN(current) && current > 0 && current % 8 === 0);
@@ -2750,8 +3178,8 @@ function addOT() {
 
   const month = document.getElementById('otMonth').value;
   const date  = document.getElementById('otDate').value;
-  // Holiday = Double Duty: always exactly 16 hours (never typed/stacked), Normal uses the typed value
-  const hours = (curDutyNature === 'holiday') ? HOLIDAY_HOURS : parseFloat(document.getElementById('otHours').value);
+  // v2.5: Holiday defaults to 16 hours (pre-filled) but the typed/edited value is used for both natures
+  const hours = parseFloat(document.getElementById('otHours').value);
 
   if (!month || !date || isNaN(hours) || hours <= 0) {
     _addOTLock = false;
@@ -2802,7 +3230,8 @@ function addOT() {
   const shifts   = [...shiftOrder];
   // Smart duty count: >8h → count as multiple duties
   // Holiday = exactly 2 regular-duty equivalents (payment = rate × dutyCount, so 2× applied once)
-  const dutyCount = (curDutyNature === 'holiday') ? 2 : (hours > 8 ? Math.ceil(hours / 8) : Math.max(1, runnings.length));
+  // v2.5: same rule for Holiday and Normal (16h -> 2 duties, exactly as before for the default Holiday value)
+  const dutyCount = (hours > 8 ? Math.ceil(hours / 8) : Math.max(1, runnings.length));
   // Build moduleNumbers without mutating global moduleChips state
   const moduleNumbers = [...moduleChips];
   const pendingMod = document.getElementById('otModuleInput')?.value?.trim();
@@ -2941,7 +3370,7 @@ function clearOTMonth() {
 
 function updateOTCounts() {
   const allRecs = getOTRecs();
-  ['cbc','modul','extra','supervisor','blank','qad'].forEach(k => {
+  ['cbc','modul','extra','skell','blank','qad'].forEach(k => {
     // BUG FIX v1.4: Count should also respect the active month filter so the
     // badge number matches what is actually visible in the history list.
     const cnt = allRecs
@@ -2970,12 +3399,12 @@ function setOTFilter(key) {
     cbc:   { border:'#7c3aed', bg:'#7c3aed', color:'white', inactiveBg:'#ede9fe', inactiveColor:'#7c3aed', inactiveBorder:'#ede9fe' },
     modul: { border:'#1a56db', bg:'#1a56db', color:'white', inactiveBg:'#dbeafe', inactiveColor:'#1a56db', inactiveBorder:'#dbeafe' },
     extra: { border:'#d97706', bg:'#d97706', color:'white', inactiveBg:'#fef3c7', inactiveColor:'#d97706', inactiveBorder:'#fef3c7' },
-    supervisor: { border:'#65a30d', bg:'#65a30d', color:'white', inactiveBg:'#ecfccb', inactiveColor:'#65a30d', inactiveBorder:'#ecfccb' },
+    skell: { border:'#65a30d', bg:'#65a30d', color:'white', inactiveBg:'#ecfccb', inactiveColor:'#65a30d', inactiveBorder:'#ecfccb' },
     blank: { border:'#db2777', bg:'#db2777', color:'white', inactiveBg:'#fce7f3', inactiveColor:'#db2777', inactiveBorder:'#fce7f3' },
     qad:   { border:'#0891b2', bg:'#0891b2', color:'white', inactiveBg:'#cffafe', inactiveColor:'#0891b2', inactiveBorder:'#cffafe' }
   };
 
-  ['cbc','modul','extra','supervisor','blank','qad'].forEach(k => {
+  ['cbc','modul','extra','skell','blank','qad'].forEach(k => {
     const btn = document.getElementById('filter-' + k);
     if (!btn) return;
     const s = filterStyles[k];
@@ -3016,8 +3445,9 @@ function renderOTNatureLabel(r) {
   const natureLbl = `<span class="${isHoliday ? 'nature-badge-holiday' : 'nature-badge-normal'}">${isHoliday ? '🔴 Holiday' : '🟢 Normal'}</span>`;
   const hours = Number(r.hours) || 0;
   const dc = r.dutyCount || (hours > 8 ? Math.ceil(hours / 8) : (Array.isArray(r.runnings) ? r.runnings.length : 1));
-  const dblLbl = isHoliday ? '<span class="double-duty-badge">DOUBLE DUTY</span>' : '';
-  const countLbl = dc > 1 ? `<span class="duty-count-badge">${dc} duties</span>` : '';
+  // v2.5: Holiday records show only the hours + Holiday label (no DOUBLE DUTY / "N duties" badge)
+  const dblLbl = '';
+  const countLbl = (dc > 1 && !isHoliday) ? `<span class="duty-count-badge">${dc} duties</span>` : '';
   return `<div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">${natureLbl}${dblLbl}${countLbl ? '<div>' + countLbl + '</div>' : ''}</div>`;
 }
 
@@ -3074,9 +3504,9 @@ function renderOTHist() {
     }).join('');
     const shiftChips = pairChips;
     const runChips = '';
-    const dutyColors = { modul:'#1a56db', cbc:'#7c3aed', extra:'#d97706', supervisor:'#65a30d', blank:'#db2777', qad:'#0891b2' };
-    const dutyBgs    = { modul:'#dbeafe', cbc:'#ede9fe', extra:'#fef3c7', supervisor:'#ecfccb', blank:'#fce7f3', qad:'#cffafe' };
-    const dutyLabel  = { modul:'Modul Man', cbc:'CBC Filler', extra:'Extra Others', supervisor:'Supervisor', blank:'Blank Filter & Slide', qad:'Q.A.D' };
+    const dutyColors = { modul:'#1a56db', cbc:'#7c3aed', extra:'#d97706', skell:'#65a30d', blank:'#db2777', qad:'#0891b2' };
+    const dutyBgs    = { modul:'#dbeafe', cbc:'#ede9fe', extra:'#fef3c7', skell:'#ecfccb', blank:'#fce7f3', qad:'#cffafe' };
+    const dutyLabel  = { modul:'Modul Man', cbc:'CBC Filler', extra:'Extra Others', skell:'Supervisor', blank:'Blank Filter & Slide', qad:'Q.A.D' };
     // BUG FIX v1.6: Old records without dutyType default to 'modul' for display,
     // consistent with how calcDutyEarnings() and renderOTHist() filtering treat them.
     // Previously old records showed no duty chip — now they show "💼 Modul Man".
@@ -3702,13 +4132,13 @@ function importFromPaste() {
 
 // ========== DUTY CALCULATOR ==========
 
-const DUTY_KEYS = ['modul', 'cbc', 'extra', 'supervisor', 'blank', 'qad'];
-const DUTY_NAMES = { modul: 'Modul Man', cbc: 'CBC Filler', extra: 'Extra Others', supervisor: 'Supervisor', blank: 'Blank Filter & Slide', qad: 'Q.A.D' };
-const DUTY_COLORS = { modul: '#1a56db', cbc: '#7c3aed', extra: '#d97706', supervisor: '#65a30d', blank: '#db2777', qad: '#0891b2' };
+const DUTY_KEYS = ['modul', 'cbc', 'extra', 'skell', 'blank', 'qad'];
+const DUTY_NAMES = { modul: 'Modul Man', cbc: 'CBC Filler', extra: 'Extra Others', skell: 'Supervisor', blank: 'Blank Filter & Slide', qad: 'Q.A.D' };
+const DUTY_COLORS = { modul: '#1a56db', cbc: '#7c3aed', extra: '#d97706', skell: '#65a30d', blank: '#db2777', qad: '#0891b2' };
 
 // State: rates only (counts come from OT records)
-let dutyRates    = { modul: 0, cbc: 0, extra: 0, supervisor: 0, blank: 0, qad: 0 };
-let rateEditMode = { modul: true, cbc: true, extra: true, supervisor: true, blank: true, qad: true };
+let dutyRates    = { modul: 0, cbc: 0, extra: 0, skell: 0, blank: 0, qad: 0 };
+let rateEditMode = { modul: true, cbc: true, extra: true, skell: true, blank: true, qad: true };
 let curDutyType  = null; // selected in OT form (null = nothing selected until user picks)
 
 /* ---------- DUTY TYPE SELECTOR ---------- */
@@ -3867,7 +4297,7 @@ document.querySelectorAll('.nav-card,.btn,.icon-btn,.shift-opt,.running-opt,.dut
 // Event delegation for dynamically rendered elements (del-btn inside history etc.)
 document.addEventListener('touchstart', function(e) {
   const el = e.target.closest('.del-btn,.month-save-btn');
-  if (el) addRipple.call(el, { ...e, currentTarget: el });
+  if (el) addRipple.call(el, { currentTarget: el, touches: e.touches, clientX: e.clientX, clientY: e.clientY }); // v2.4: spreading a native Event drops touches/clientX, so the ripple lost its touch position
 }, { passive: true });
 
 // ===== FAST CLICK (remove 300ms delay) =====
@@ -3990,13 +4420,14 @@ if (!configured) {
   const auth = getAuth(app);
   const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   let prevUid = null;
-  let user = null, unsub = null, applying = false, timer = null, uploading = false;
+  let user = null, unsub = null, applying = false, timer = null, uploading = false, again = false, seq = 0;
 
   const isDirty = () => rawGet.call(localStorage, K_DIRTY) === '1';
 
   // lc_ key বদলালেই debounce করে আপলোড
   function markDirty() {
     if (applying) return;
+    seq++;                                   // প্রতিটি বদলের নম্বর — আপলোড চলাকালীন বদল হলে ধরা পড়বে
     rawSet.call(localStorage, K_DIRTY, '1');
     if (user) { clearTimeout(timer); timer = setTimeout(upload, 1500); }
   }
@@ -4010,8 +4441,10 @@ if (!configured) {
   };
 
   async function upload() {
-    if (!user || uploading) return;
-    uploading = true;
+    if (!user) return;
+    if (uploading) { again = true; return; } // আগের আপলোড শেষ হয়নি (যেমন নেট নেই) — শেষ হলে আবার পাঠানো হবে
+    uploading = true; again = false;
+    const mySeq = seq;
     try {
       const data = localData();
       if (new Blob([JSON.stringify(data)]).size > 900000) {   // Firestore একটি ডকুমেন্ট ~1MB এর বেশি নিতে পারে না
@@ -4025,12 +4458,15 @@ if (!configured) {
         profile: { name: user.displayName || '', email: user.email || '', photo: user.photoURL || '' }
       });
       rawSet.call(localStorage, K_TS, String(ts));
-      rawRemove.call(localStorage, K_DIRTY);
+      if (mySeq === seq) rawRemove.call(localStorage, K_DIRTY);   // মাঝখানে নতুন বদল হলে dirty থাকবে
       status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString());
     } catch (e) {
       status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে');
       console.error(e);
-    } finally { uploading = false; }
+    } finally {
+      uploading = false;
+      if (again || seq !== mySeq) { again = false; clearTimeout(timer); timer = setTimeout(upload, 300); }  // নতুন বদল বাকি থাকলে আবার পাঠাও
+    }
   }
 
   function applyRemote(remote) {
@@ -4120,6 +4556,48 @@ if (!configured) {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+</script>
+
+<script>
+/* ===== Home Leave Summary (v3.0 UI) — READ-ONLY display =====
+   Reads the existing leave data (getTotal / LEAVE_LIMITS / lc_monthly_<year>) and fills the
+   summary card on the Home page. It never writes any data and does not touch existing functions. */
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return (typeof fmtNum === 'function') ? fmtNum(n) : String(Math.round(n * 100) / 100); }
+  function renderHomeSummary() {
+    try {
+      var total = (typeof getTotal === 'function') ? getTotal() : 41;
+      var lim = (typeof LEAVE_LIMITS !== 'undefined') ? LEAVE_LIMITS : { annual: 17, casual: 10, medical: 14 };
+      var year = (typeof getActiveYear === 'function') ? getActiveYear() : new Date().getFullYear();
+      var monthly = {};
+      try { monthly = JSON.parse(localStorage.getItem('lc_monthly_' + year) || '{}') || {}; } catch (e) { monthly = {}; }
+      var used = 0;
+      Object.keys(monthly).forEach(function (k) {
+        var d = monthly[k] || {};
+        used += (+d.annual || 0) + (+d.casual || 0) + (+d.medical || 0);
+      });
+      var remain = Math.max(0, total - used);
+      var pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+      var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
+      set('hsTotal', fmt(total));
+      set('hsAnnual', fmt(lim.annual));
+      set('hsMedical', fmt(lim.medical));
+      set('hsCasual', fmt(lim.casual));
+      set('hsUsed', fmt(used));
+      set('hsRemain', fmt(remain));
+      var bar = $('hsBar'); if (bar) bar.style.width = pct + '%';
+    } catch (e) { /* display only — never break the app */ }
+  }
+  window.renderHomeSummary = renderHomeSummary;
+  renderHomeSummary();
+  var home = $('home');
+  if (home && window.MutationObserver) {
+    new MutationObserver(function () { if (home.classList.contains('active')) renderHomeSummary(); })
+      .observe(home, { attributes: true, attributeFilter: ['class'] });
+  }
+  window.addEventListener('storage', renderHomeSummary);
+})();
 </script>
 </body>
 </html>

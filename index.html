@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.3
+  Leave Count Application v2.6
+  v2.6: Leave page polish — employee avatar is now an SVG "employee" icon with verified badge (initials removed);
+        stat cards get icons + accent bars; Leave Usage becomes a donut ring with per-type progress bars (turn red
+        when over limit); monthly cards highlight months that have data; limit warning uses an SVG icon.
+        All ids / handlers / data keys unchanged.
+  v2.5: (1) Employee Information card redesigned — gradient profile hero with auto initials, icon tiles for
+        Card / Department / Annual Leave, edit mode reveals Company & Name fields. IDs & save logic unchanged.
+        (2) Backup & Restore page — emoji replaced by crisp SVG icons; cloud status is now a colour-coded pill
+        (spinner while syncing). Sync logic untouched.
+  v2.4: Cloud sync safety — (1) data replaced by sync is stashed so "আগের data ফিরিয়ে আনুন" can undo it;
+        (2) an empty phone can no longer overwrite cloud data, and nothing uploads before the first cloud check;
+        (3) readable conflict dialog (record counts + times) instead of confirm(); (4) clear over-size warning;
+        (5) upload debounce 1.5s -> 6s with flush on app hide / network back; (6) version shown in Backup page.
   v2.3: UI/UX makeover (design only) — premium blue/purple glassmorphism applied to every page; redesigned
         Home Page (header, clock card, Leave Summary, cards, theme selector, footer). A CSS layer was appended
         at the end of <style>; Home markup restyled; a read-only summary script added at the end of <body>.
@@ -1491,6 +1503,143 @@
       .page.active .card, .nav-card, .home-summary, #yearPickerModal > div, #confirmModal > div { animation: none !important; }
     }
 
+    /* =====================================================================
+       v2.5 — Employee Information redesign + Cloud Sync icons (CSS only)
+       ===================================================================== */
+    .emp-card { overflow: hidden; }
+    .emp-hero {
+      position: relative; display: flex; align-items: center; gap: 14px;
+      padding: 16px; margin: 2px 0 14px; border-radius: 20px; overflow: hidden;
+      background: var(--ui-grad); color: #fff;
+      box-shadow: 0 12px 24px rgba(52,60,200,0.28);
+    }
+    .emp-hero::before { content: ''; position: absolute; width: 150px; height: 150px; right: -44px; top: -64px; border-radius: 50%; background: rgba(255,255,255,0.13); }
+    .emp-hero::after  { content: ''; position: absolute; width: 92px; height: 92px; left: -30px; bottom: -48px; border-radius: 50%; background: rgba(255,255,255,0.09); }
+    .emp-avatar {
+      position: relative; z-index: 1; flex: 0 0 58px; width: 58px; height: 58px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 21px; font-weight: 900; letter-spacing: 0.5px; color: #fff;
+      background: linear-gradient(145deg, rgba(255,255,255,0.36), rgba(255,255,255,0.12));
+      border: 2px solid rgba(255,255,255,0.62);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.5);
+    }
+    .emp-hero-text { position: relative; z-index: 1; min-width: 0; }
+    .emp-hero-name { font-size: 17px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0,0,0,0.18); }
+    .emp-hero-co { margin-top: 5px; font-size: 12px; font-weight: 600; opacity: 0.9; display: flex; align-items: flex-start; gap: 5px; line-height: 1.35; }
+    .emp-hero-co svg { flex: 0 0 12px; margin-top: 2px; }
+    .emp-hero.empty .emp-hero-name, .emp-hero.empty .emp-hero-co { opacity: 0.7; }
+
+    .emp-edit-only { display: none; margin-bottom: 12px; }
+    .emp-card.editing .emp-edit-only { display: block; animation: uiRise 0.3s ease backwards; }
+    .emp-edit-only .form-group:last-child { margin-bottom: 0; }
+    .emp-field { position: relative; }
+    .emp-field > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--accent); pointer-events: none; }
+    .emp-field .form-input { padding-left: 42px; }
+
+    .emp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .emp-tile {
+      display: flex; align-items: center; gap: 11px; padding: 12px; min-width: 0;
+      border-radius: 18px; background: var(--ui-inset); border: 1.5px solid var(--ui-card-border);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .emp-tile.wide { grid-column: 1 / -1; }
+    .emp-tile-ico {
+      flex: 0 0 38px; width: 38px; height: 38px; border-radius: 12px; color: #fff;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    }
+    .emp-tile-ico svg { width: 19px; height: 19px; }
+    .emp-tile-ico.c1 { background: linear-gradient(135deg, #6366f1, #4338ca); }
+    .emp-tile-ico.c2 { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+    .emp-tile-ico.c3 { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+    .emp-tile-body { min-width: 0; flex: 1; }
+    .emp-tile .form-label { margin: 0 0 2px; font-size: 9.5px; letter-spacing: 0.9px; }
+    .emp-card .emp-tile .form-input {
+      width: 100%; min-width: 0; padding: 2px 0 !important; border: none !important; border-radius: 0 !important;
+      background: transparent !important; box-shadow: none !important;
+      backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+      font-size: 16px; font-weight: 800; color: var(--text);
+    }
+    .emp-tile .form-input::placeholder { font-weight: 600; opacity: 0.45; }
+    .emp-tile input[type=number]::-webkit-inner-spin-button { display: none; }
+    .emp-tile-unit { align-self: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); }
+    .emp-card.editing .emp-tile { border-color: #6366f1; box-shadow: 0 0 0 3px var(--ui-ring); }
+
+    /* ---------- Cloud sync: icon pills & buttons ---------- */
+    .cs-i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; margin-right: 6px; }
+    .cs-pill { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; font-size: 12.5px; font-weight: 800; line-height: 1.45; margin-bottom: 12px; }
+    .cs-pill .cs-i { width: 17px; height: 17px; flex: 0 0 17px; margin: 0; vertical-align: baseline; }
+    .cs-pill.ok   { background: var(--success-light); color: var(--success); }
+    .cs-pill.busy { background: var(--accent-light);  color: var(--accent); }
+    .cs-pill.warn { background: var(--warning-light); color: var(--warning); }
+    .cs-pill.err  { background: var(--danger-light);  color: var(--danger); }
+    .cs-pill.busy .cs-i, .cs-btn.is-busy .cs-i { animation: csSpin 1s linear infinite; }
+    @keyframes csSpin { to { transform: rotate(360deg); } }
+    #cloudMsg.cs-pill { margin: 10px 0 0; }
+    .cs-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .cs-btn .cs-i { width: 16px; height: 16px; margin: 0; vertical-align: baseline; }
+    @media (prefers-reduced-motion: reduce) { .cs-pill.busy .cs-i, .cs-btn.is-busy .cs-i { animation: none; } }
+
+    /* =====================================================================
+       v2.6 — Leave page polish (CSS)
+       ===================================================================== */
+    /* employee avatar: SVG icon */
+    .emp-avatar { flex: 0 0 64px; width: 64px; height: 64px; font-size: 0; }
+    .emp-avatar-in { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+    .emp-avatar-in svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 5px rgba(20,20,90,0.25)); }
+    .emp-verified {
+      position: absolute; right: -3px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%;
+      background: linear-gradient(135deg, #34d399, #059669); border: 2.5px solid #fff;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+    }
+    .emp-verified svg { width: 11px; height: 11px; }
+
+    /* stat cards */
+    .stat-card { position: relative; overflow: hidden; padding-top: 14px; padding-bottom: 14px; }
+    .stat-ico { width: 30px; height: 30px; border-radius: 10px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 5px 10px rgba(0,0,0,0.14); }
+    .stat-ico svg { width: 16px; height: 16px; }
+    .sc-total .stat-ico  { background: linear-gradient(135deg, #3b82f6, #4f46e5); }
+    .sc-used .stat-ico   { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+    .sc-remain .stat-ico { background: linear-gradient(135deg, #10b981, #0f766e); }
+    .stat-value { font-size: 29px; letter-spacing: -0.8px; }
+
+    /* Leave Usage: donut ring */
+    @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+    .usage-top { display: flex; align-items: center; gap: 16px; }
+    .usage-ring { --p: 0; position: relative; flex: 0 0 86px; width: 86px; height: 86px; transition: --p 0.9s ease; }
+    .usage-ring::before {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(#3b82f6, #7c3aed calc(var(--p) * 1%), rgba(100,116,139,0.2) 0);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+              mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px));
+    }
+    .usage-ring-val { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; letter-spacing: -0.5px; color: var(--text); }
+    .usage-txt .progress-label { font-size: 16px; font-weight: 900; }
+    .usage-sub { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+
+    .breakdown-row { flex-wrap: wrap; row-gap: 7px; padding: 9px 0 6px; }
+    .breakdown-row + .breakdown-row { border-top: 1px dashed rgba(100,116,139,0.22); }
+    .breakdown-label { font-size: 13px; font-weight: 700; color: var(--text); }
+    .breakdown-limit { font-size: 11px; }
+    .breakdown-limit::before { content: 'Limit · '; opacity: 0.7; }
+    .breakdown-value { font-size: 14px; font-weight: 900; }
+    .breakdown-value.over { color: var(--danger); }
+    .bd-bar { flex: 0 0 100%; height: 7px; border-radius: 99px; background: rgba(100,116,139,0.18); overflow: hidden; }
+    .bd-bar i { display: block; height: 100%; width: 0; border-radius: 99px; transition: width 0.6s ease; background: var(--bdc, #3b82f6); }
+    .bd-annual  { --bdc: linear-gradient(90deg, #3b82f6, #6366f1); }
+    .bd-casual  { --bdc: linear-gradient(90deg, #22c55e, #15803d); }
+    .bd-medical { --bdc: linear-gradient(90deg, #f472b6, #e11d78); }
+    .bd-bar i.over { background: linear-gradient(90deg, #f87171, #dc2626); }
+
+    .leave-limit-warning-line { display: flex; align-items: flex-start; gap: 8px; }
+    .lw-ico { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; }
+
+    /* monthly cards */
+    .month-item { box-shadow: 0 6px 14px rgba(60,80,200,0.07); transition: border-color 0.2s, box-shadow 0.2s; }
+    .month-name { font-size: 10.5px; color: var(--text); letter-spacing: 0.3px; }
+    @media (max-width: 350px) { .month-name { font-size: 9px; letter-spacing: 0; } }
+    .month-item:has(.month-input:not(:placeholder-shown)) { border-color: rgba(99,102,241,0.55); box-shadow: 0 0 0 3px var(--ui-ring), 0 6px 14px rgba(60,80,200,0.1); }
+    @media (prefers-reduced-motion: reduce) { .usage-ring { transition: none; } .bd-bar i { transition: none; } }
+
   </style>
 </head>
 <body>
@@ -1704,8 +1853,8 @@
 
   <div class="page-content">
 
-    <!-- Employee Info -->
-    <div class="card">
+    <!-- Employee Info (v2.5 redesign) -->
+    <div class="card emp-card" id="empCard">
       <div class="card-title">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         Employee Information
@@ -1714,81 +1863,126 @@
           Edit
         </button>
       </div>
-      <div class="form-group">
-        <label class="form-label">Company Name</label>
-        <input class="form-input" id="companyName" type="text" placeholder="Enter company name" readonly>
+
+      <div class="emp-hero empty" id="empHero">
+        <div class="emp-avatar">
+          <div class="emp-avatar-in">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="15" r="8.2" fill="#fff"/>
+              <path d="M5.5 48c0-10.4 8-17 18.5-17s18.5 6.6 18.5 17z" fill="#fff"/>
+              <path d="m19 30.4 5 5.4 5-5.4" fill="none" stroke="#c7d2fe" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M24 34.6 21.6 39.5 24 47.5l2.4-8z" fill="#6366f1"/>
+            </svg>
+          </div>
+          <span class="emp-verified"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+        </div>
+        <div class="emp-hero-text">
+          <div class="emp-hero-name" id="empHeroName">Your Name</div>
+          <div class="emp-hero-co"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg><span id="empHeroCoText">Company Name</span></div>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Employee Name</label>
-        <input class="form-input" id="empName" type="text" placeholder="Enter your full name" readonly>
-      </div>
-      <div class="form-row">
+
+      <div class="emp-edit-only">
         <div class="form-group">
-          <label class="form-label">Card Number</label>
-          <input class="form-input" id="cardNo" type="text" placeholder="Card #" readonly>
+          <label class="form-label">Company Name</label>
+          <div class="emp-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg>
+            <input class="form-input" id="companyName" type="text" placeholder="Enter company name" oninput="updateEmpHero()" readonly>
+          </div>
         </div>
         <div class="form-group">
-          <label class="form-label">Department</label>
-          <input class="form-input" id="deptName" type="text" placeholder="Department" readonly>
+          <label class="form-label">Employee Name</label>
+          <div class="emp-field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input class="form-input" id="empName" type="text" placeholder="Enter your full name" oninput="updateEmpHero()" readonly>
+          </div>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Total Annual Leave (days)</label>
-        <input class="form-input" id="totalLeave" type="number" min="1" max="365" placeholder="e.g. 41" readonly>
+
+      <div class="emp-tiles">
+        <div class="emp-tile" onclick="this.querySelector('input').focus()">
+          <div class="emp-tile-ico c1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/><path d="M15 9h4M15 13h4"/></svg></div>
+          <div class="emp-tile-body">
+            <label class="form-label">Card Number</label>
+            <input class="form-input" id="cardNo" type="text" placeholder="Card #" readonly>
+          </div>
+        </div>
+        <div class="emp-tile" onclick="this.querySelector('input').focus()">
+          <div class="emp-tile-ico c2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></svg></div>
+          <div class="emp-tile-body">
+            <label class="form-label">Department</label>
+            <input class="form-input" id="deptName" type="text" placeholder="Department" readonly>
+          </div>
+        </div>
+        <div class="emp-tile wide" hidden style="display:none !important;">  <!-- v2.5.1: সবার Annual Leave ৪১ (অ্যাপের ডিফল্ট), তাই ঘর লুকানো। id ঠিক রাখা হয়েছে যাতে save/load কোড না ভাঙে -->
+          <div class="emp-tile-ico c3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></div>
+          <div class="emp-tile-body">
+            <label class="form-label">Total Annual Leave</label>
+            <input class="form-input" id="totalLeave" type="number" min="1" max="365" placeholder="e.g. 41" readonly>
+          </div>
+          <span class="emp-tile-unit">days</span>
+        </div>
       </div>
     </div>
 
     <!-- Stats -->
     <div class="stats-grid">
-      <div class="stat-card">
+      <div class="stat-card sc-total">
+        <span class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
         <div class="stat-value" id="statTotal" style="color:var(--accent);">--</div>
         <div class="stat-label">Total</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card sc-used">
+        <span class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg></span>
         <div class="stat-value" id="statUsed" style="color:var(--warning);">--</div>
         <div class="stat-label">Used</div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card sc-remain">
+        <span class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></svg></span>
         <div class="stat-value" id="statRemain" style="color:var(--success);">--</div>
         <div class="stat-label">Remaining</div>
       </div>
     </div>
 
-    <!-- Progress & Breakdown -->
-    <div class="card" style="padding:16px 18px;">
-      <div class="progress-wrap">
-        <div class="progress-header">
-          <span class="progress-label">Leave Usage</span>
-          <span class="progress-value" id="progPct">0%</span>
+    <!-- Progress & Breakdown (v2.6: donut ring) -->
+    <div class="card usage-card" style="padding:16px 18px;">
+      <div class="usage-top">
+        <div class="usage-ring" id="usageRing" style="--p:0">
+          <span class="usage-ring-val" id="progPct">0%</span>
         </div>
-        <div class="progress-bar">
-          <div class="progress-fill" id="progFill" style="width:0%;"></div>
+        <div class="usage-txt">
+          <div class="progress-label">Leave Usage</div>
+          <div class="usage-sub" id="usageSub">0 of 41 days used</div>
         </div>
       </div>
-      <div class="divider" style="margin:12px 0 10px;"></div>
-      <div class="breakdown-row">
+      <div class="progress-bar" style="display:none;"><div class="progress-fill" id="progFill" style="width:0%;"></div></div>
+      <div class="divider" style="margin:14px 0 6px;"></div>
+      <div class="breakdown-row bd-annual">
         <div style="display:flex;align-items:center;gap:8px;">
-          <div class="breakdown-dot" style="background:#1e40af;"></div>
+          <div class="breakdown-dot" style="background:#3b82f6;"></div>
           <span class="breakdown-label">Annual Leave</span>
         </div>
-        <span class="breakdown-limit" id="bdAnnualLimit">17 days</span>
+        <span class="breakdown-limit" id="bdAnnualLimit">0 days</span>
         <span class="breakdown-value" id="bdAnnual">0 days</span>
+        <div class="bd-bar"><i id="bdAnnualBar"></i></div>
       </div>
-      <div class="breakdown-row">
+      <div class="breakdown-row bd-casual">
         <div style="display:flex;align-items:center;gap:8px;">
-          <div class="breakdown-dot" style="background:#15803d;"></div>
+          <div class="breakdown-dot" style="background:#16a34a;"></div>
           <span class="breakdown-label">Casual Leave</span>
         </div>
-        <span class="breakdown-limit" id="bdCasualLimit">10 days</span>
+        <span class="breakdown-limit" id="bdCasualLimit">0 days</span>
         <span class="breakdown-value" id="bdCasual">0 days</span>
+        <div class="bd-bar"><i id="bdCasualBar"></i></div>
       </div>
-      <div class="breakdown-row">
+      <div class="breakdown-row bd-medical">
         <div style="display:flex;align-items:center;gap:8px;">
-          <div class="breakdown-dot" style="background:#9d174d;"></div>
+          <div class="breakdown-dot" style="background:#e11d78;"></div>
           <span class="breakdown-label">Medical Leave</span>
         </div>
-        <span class="breakdown-limit" id="bdMedicalLimit">14 days</span>
+        <span class="breakdown-limit" id="bdMedicalLimit">0 days</span>
         <span class="breakdown-value" id="bdMedical">0 days</span>
+        <div class="bd-bar"><i id="bdMedicalBar"></i></div>
       </div>
     </div>
 
@@ -2161,7 +2355,10 @@
 
     <!-- Google Account / Cloud Sync Card -->
     <div class="card" id="cloudCard">
-      <div class="card-title">☁️ Google Account — Cloud Sync</div>
+      <div class="card-title">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
+        Google Account — Cloud Sync
+      </div>
       <div id="cloudOut">
         <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.6;">
           Google দিয়ে লগইন করলে আপনার সব Leave, Overtime ও Employee data ক্লাউডে সেভ থাকবে। নতুন ফোনে বা পুনরায় install করে একই Google অ্যাকাউন্টে ঢুকলেই সব ফিরে পাবেন।
@@ -2179,13 +2376,18 @@
             <div id="cloudEmail" style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
         </div>
-        <div id="cloudStatus" style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:12px;">⏳ সিঙ্ক হচ্ছে...</div>
+        <div id="cloudStatus" class="cs-pill busy"><svg class="cs-i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg><span>সিঙ্ক হচ্ছে...</span></div>
         <div style="display:flex;gap:10px;">
-          <button class="btn" onclick="cloudSyncNow()" style="flex:1;padding:12px;background:#1a56db;color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;">🔄 এখনই সিঙ্ক</button>
-          <button class="btn" onclick="cloudLogout()" style="flex:1;padding:12px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;">লগআউট</button>
+          <button id="cloudSyncBtn" class="btn cs-btn" onclick="cloudSyncNow()" style="flex:1;padding:12px;background:linear-gradient(135deg,#1a56db,#4f46e5);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 6px 14px rgba(37,78,219,0.28);"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>এখনই সিঙ্ক</button>
+          <button class="btn cs-btn" onclick="cloudLogout()" style="flex:1;padding:12px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>লগআউট</button>
         </div>
       </div>
+      <div id="cloudPrevBox" style="display:none;margin-top:12px;padding:12px;border:1.5px dashed var(--border);border-radius:12px;">
+        <div id="cloudPrevInfo" style="font-size:12px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px;"></div>
+        <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
+      </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.6</div>
     </div>
 
     <!-- Info Card -->
@@ -2216,7 +2418,7 @@
       <!-- BUG FIX 1: Removed invalid 'active' HTML attribute (was stray, not a valid button attribute) -->
       <button id="copyBackupBtn" class="btn" onclick="copyBackup()" style="width:100%;padding:16px;background:linear-gradient(135deg,#be185d,#9d174d);color:white;border:none;border-radius:14px;font-size:15px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 4px 18px rgba(190,24,93,0.3);box-sizing:border-box;transition:opacity 0.2s,transform 0.15s;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        📋 Backup Copy করুন
+        Backup Copy করুন
       </button>
       <div id="copyStatus" style="display:none;padding:12px 14px;border-radius:10px;font-size:13px;font-weight:700;margin-top:10px;"></div>
     </div>
@@ -2684,6 +2886,9 @@ let empEditMode = false;
 function toggleEmpEdit() {
   empEditMode = !empEditMode;
   const btn = document.getElementById('empEditBtn');
+  const empCardEl = document.getElementById('empCard');
+  if (empCardEl) empCardEl.classList.toggle('editing', empEditMode);
+  updateEmpHero();
 
   EMP_FIELDS.forEach(id => {
     const el = document.getElementById(id);
@@ -2732,6 +2937,7 @@ function loadEmpInfo() {
     if (d.totalLeave) document.getElementById('totalLeave').value  = d.totalLeave;
 
     updateGreeting();
+    updateEmpHero();
 
     // If no info saved yet, auto-open edit mode so user can fill in
     const hasData = d.company || d.name || d.card || d.dept || d.totalLeave;
@@ -2742,6 +2948,17 @@ function loadEmpInfo() {
   } catch(e) {
     console.warn('Employee info corrupted, skipping load.', e);
   }
+}
+
+// v2.5 — profile hero (initials, name, company) mirrors the Employee inputs
+function updateEmpHero() {
+  const hero = document.getElementById('empHero');
+  if (!hero) return;
+  const name = ((document.getElementById('empName') || {}).value || '').trim();
+  const comp = ((document.getElementById('companyName') || {}).value || '').trim();
+  document.getElementById('empHeroName').textContent   = name || 'Your Name';
+  document.getElementById('empHeroCoText').textContent = comp || 'Company Name';
+  hero.classList.toggle('empty', !name);
 }
 
 function updateGreeting() {
@@ -2792,6 +3009,18 @@ function updateLeaveStats() {
   document.getElementById('statRemain').textContent = fmtNum(remain);
   document.getElementById('progFill').style.width   = pct + '%';
   document.getElementById('progPct').textContent    = pct + '%';
+  // v2.6: donut ring + sub text + per-type bars (turn red when over limit)
+  const ringEl = document.getElementById('usageRing');
+  if (ringEl) ringEl.style.setProperty('--p', pct);
+  const subEl = document.getElementById('usageSub');
+  if (subEl) subEl.textContent = fmtNum(used) + ' of ' + TOTAL + ' days used';
+  [['Annual', annual, LEAVE_LIMITS.annual], ['Casual', casual, LEAVE_LIMITS.casual], ['Medical', medical, LEAVE_LIMITS.medical]].forEach(function(r) {
+    const bar = document.getElementById('bd' + r[0] + 'Bar');
+    const val = document.getElementById('bd' + r[0]);
+    const over = r[1] > r[2];
+    if (bar) { bar.style.width = (r[2] > 0 ? Math.min(100, (r[1] / r[2]) * 100) : 0) + '%'; bar.classList.toggle('over', over); }
+    if (val) val.classList.toggle('over', over);
+  });
 
   document.getElementById('bdAnnual').textContent  = fmtNum(annual)  + ' days';
   document.getElementById('bdCasual').textContent  = fmtNum(casual)  + ' days';
@@ -2817,7 +3046,7 @@ function renderLeaveLimitWarnings(annual, casual, medical) {
   rows.forEach(function(r) {
     const over = r[1] - r[2];
     if (over > 0) {
-      lines.push('⚠️ Warning: ' + r[0] + ' Leave limit exceeded by ' + fmtNum(over) + (over === 1 ? ' day.' : ' days.'));
+      lines.push('<svg class="lw-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Warning: ' + r[0] + ' Leave limit exceeded by ' + fmtNum(over) + (over === 1 ? ' day.' : ' days.') + '</span>');
     }
   });
   if (!lines.length) {
@@ -3952,7 +4181,7 @@ function updateLastBackupDisplay() {
   let ts = null;
   try { ts = localStorage.getItem('lastBackupTs'); } catch(e) {}
   if (!ts) {
-    el.innerHTML = '⚠️ এখনো কোনো ব্যাকাপ নেওয়া হয়নি';
+    el.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> এখনো কোনো ব্যাকাপ নেওয়া হয়নি';
     el.style.color = 'var(--warning)';
     return;
   }
@@ -3968,7 +4197,7 @@ function updateLastBackupDisplay() {
   else                    when = `${days} দিন আগে`;
   // Nudge the user with a warning colour if it's been a while since the last backup
   el.style.color = days >= 30 ? 'var(--warning)' : 'var(--text-secondary)';
-  el.innerHTML = `🕒 শেষ ব্যাকাপ: ${when}`;
+  el.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg> শেষ ব্যাকাপ: ${when}`;
 }
 
 // ── Auto-detect a Leave Count backup already sitting in the clipboard,
@@ -4056,6 +4285,8 @@ function reloadAllData() {
 
   if (empEditMode) {
     empEditMode = false;
+    const empCardEl2 = document.getElementById('empCard');
+    if (empCardEl2) empCardEl2.classList.remove('editing');
     const btn = document.getElementById('empEditBtn');
     if (btn) {
       btn.className = 'emp-edit-btn edit-mode';
@@ -4388,13 +4619,46 @@ const K_TS = 'sync_ts', K_DIRTY = 'sync_dirty', K_UID = 'sync_uid';
 const rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
 const rawGet = Storage.prototype.getItem;
 
+// ---- v2.5: SVG icons instead of emoji ----
+const IC = {
+  ok:    '<svg class="cs-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 3 3 5-6"/></svg>',
+  busy:  '<svg class="cs-i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.55"/></svg>',
+  warn:  '<svg class="cs-i" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  err:   '<svg class="cs-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg>',
+  cloud: '<svg class="cs-i" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>',
+  phone: '<svg class="cs-i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+  save:  '<svg class="cs-i" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>',
+  undo:  '<svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>'
+};
+function kindOf(text) {   // শুরুর ইমোজি দেখে ধরন ঠিক করে, ইমোজি বাদ দেয়
+  const t = String(text || '');
+  let m;
+  if ((m = t.match(/^\u2705\s*/))) return ['ok', t.slice(m[0].length)];
+  if ((m = t.match(/^\u23F3\s*/))) return ['busy', t.slice(m[0].length)];
+  if ((m = t.match(/^\u26A0\uFE0F?\s*/))) return ['warn', t.slice(m[0].length)];
+  if ((m = t.match(/^\u274C\s*/))) return ['err', t.slice(m[0].length)];
+  return [null, t];
+}
+function paint(el, kind, rest) {
+  el.textContent = '';
+  if (kind && IC[kind]) el.insertAdjacentHTML('beforeend', IC[kind]);
+  const sp = document.createElement('span'); sp.textContent = rest; el.appendChild(sp);
+}
 function msg(text, ok) {
   const el = $('cloudMsg'); if (!el) return;
-  el.style.display = text ? 'block' : 'none';
-  el.style.color = ok ? 'var(--success)' : 'var(--danger)';
-  el.textContent = text || '';
+  if (!text) { el.style.display = 'none'; el.textContent = ''; return; }
+  let [k, rest] = kindOf(text); if (!k) k = ok ? 'ok' : 'err';
+  el.className = 'cs-pill ' + k;
+  el.style.display = 'flex';
+  paint(el, k, rest);
 }
-function status(text) { const el = $('cloudStatus'); if (el) el.textContent = text; }
+function status(text) {
+  const el = $('cloudStatus'); if (!el) return;
+  const [k, rest] = kindOf(text);
+  el.className = 'cs-pill ' + (k || 'ok');
+  paint(el, k, rest);
+  const b = $('cloudSyncBtn'); if (b) b.classList.toggle('is-busy', k === 'busy');
+}
 function localData() {
   const d = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -4410,17 +4674,79 @@ function hasRealData(d) {
   return Object.keys(d || {}).some(k => REAL_KEY.test(k) && !['', '{}', '[]', 'null'].includes(String(d[k] == null ? '' : d[k]).trim()));
 }
 
+// ---- v2.4 helpers ----
+const K_PREV = 'sync_prev';   // lc_ prefix নেই — sync/backup-এ ঢুকবে না
+function summarize(d) {
+  let ot = 0, lv = 0;
+  Object.keys(d || {}).forEach(k => {
+    try {
+      if (/^lc_ot_/.test(k)) { const a = JSON.parse(d[k]); if (Array.isArray(a)) ot += a.length; }
+      else if (/^lc_monthly_/.test(k)) {
+        const o = JSON.parse(d[k]) || {};
+        Object.keys(o).forEach(m => { const v = o[m] || {}; lv += (Number(v.annual) || 0) + (Number(v.casual) || 0) + (Number(v.medical) || 0); });
+      }
+    } catch (e) {}
+  });
+  return { ot, lv };
+}
+function fmtTs(ts) {
+  if (!ts) return 'কখনো সিঙ্ক হয়নি';
+  try { return new Date(Number(ts)).toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }); }
+  catch (e) { return new Date(Number(ts)).toLocaleString(); }
+}
+function line(icon, name, d, ts, tsLabel) {
+  const x = summarize(d);
+  return '<div style="padding:10px 12px;border:1.5px solid var(--border);border-radius:12px;margin-bottom:8px;font-size:13px;line-height:1.7;">' +
+    '<b>' + icon + name + '</b><br>OT রেকর্ড: <b>' + x.ot + '</b> টি • Leave: <b>' + x.lv + '</b> দিন<br>' +
+    '<span style="color:var(--text-secondary);font-size:12px;">' + tsLabel + ': ' + fmtTs(ts) + '</span></div>';
+}
+// নিজস্ব ডায়ালগ — btns: [{label, value, primary}]
+function ask(title, html, btns) {
+  return new Promise(res => {
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:18px;';
+    const bx = document.createElement('div');
+    bx.style.cssText = 'background:var(--bg,#fff);color:var(--text,#1e293b);border:1px solid var(--border,#e2e8f0);border-radius:18px;padding:18px;width:100%;max-width:380px;max-height:90vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.4);';
+    bx.innerHTML = '<div style="font-size:16px;font-weight:800;margin-bottom:10px;">' + title + '</div><div style="font-size:13px;line-height:1.6;margin-bottom:12px;">' + html + '</div>';
+    btns.forEach(b => {
+      const el = document.createElement('button');
+      if (b.icon) el.insertAdjacentHTML('beforeend', b.icon);
+      el.appendChild(document.createTextNode(b.label));
+      el.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;margin-top:8px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;' +
+        (b.primary ? 'background:#1a56db;color:#fff;border:none;' : 'background:transparent;color:var(--text,#1e293b);border:1.5px solid var(--border,#cbd5e1);');
+      el.onclick = () => { ov.remove(); res(b.value); };
+      bx.appendChild(el);
+    });
+    ov.appendChild(bx); document.body.appendChild(ov);
+  });
+}
+function getPrev() {
+  try { const p = JSON.parse(rawGet.call(localStorage, K_PREV) || 'null'); return p && p.data && hasRealData(p.data) ? p : null; }
+  catch (e) { return null; }
+}
+function stash(data, dataTs) {   // বদলে যাওয়ার আগের data সংরক্ষণ (সর্বশেষ একটি)
+  try { rawSet.call(localStorage, K_PREV, JSON.stringify({ at: Date.now(), dataTs: dataTs || 0, data })); } catch (e) { console.error(e); }
+  refreshPrev();
+}
+function refreshPrev() {
+  const box = $('cloudPrevBox'), info = $('cloudPrevInfo'); if (!box) return;
+  const p = getPrev();
+  box.style.display = p ? 'block' : 'none';
+  if (p) { const x = summarize(p.data); info.textContent = 'সিঙ্কের সময় বদলে যাওয়া আগের data সংরক্ষিত আছে (OT ' + x.ot + ' টি, Leave ' + x.lv + ' দিন) • ' + fmtTs(p.at); }
+}
+
 if (!configured) {
   const b = $('gLoginBtn');
   if (b) { b.disabled = true; b.style.opacity = '.5'; }
   msg('⚠️ Firebase config এখনও বসানো হয়নি।', false);
-  window.cloudLogin = window.cloudLogout = window.cloudSyncNow = function () {};
+  window.cloudLogin = window.cloudLogout = window.cloudSyncNow = window.cloudRestorePrev = function () {};
 } else {
   const app = initializeApp(cfg);
   const auth = getAuth(app);
   const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   let prevUid = null;
   let user = null, unsub = null, applying = false, timer = null, uploading = false, again = false, seq = 0;
+  let ready = false, cloudHasData = false, lastRemote = null, sizeWarned = false, conflictOpen = false;   // v2.4
 
   const isDirty = () => rawGet.call(localStorage, K_DIRTY) === '1';
 
@@ -4429,7 +4755,7 @@ if (!configured) {
     if (applying) return;
     seq++;                                   // প্রতিটি বদলের নম্বর — আপলোড চলাকালীন বদল হলে ধরা পড়বে
     rawSet.call(localStorage, K_DIRTY, '1');
-    if (user) { clearTimeout(timer); timer = setTimeout(upload, 1500); }
+    if (user) { clearTimeout(timer); timer = setTimeout(upload, 6000); }
   }
   Storage.prototype.setItem = function (k, v) {
     rawSet.call(this, k, v);
@@ -4440,17 +4766,27 @@ if (!configured) {
     if (this === localStorage && typeof k === 'string' && k.startsWith('lc_')) markDirty();
   };
 
-  async function upload() {
+  async function upload(force) {
     if (!user) return;
-    if (uploading) { again = true; return; } // আগের আপলোড শেষ হয়নি (যেমন নেট নেই) — শেষ হলে আবার পাঠানো হবে
+    if (!ready) return;   // v2.4: ক্লাউড একবার যাচাই হওয়ার আগে কিছু আপলোড নয়
+    if (uploading) { again = true; return; }
+    if (force !== true && cloudHasData && !hasRealData(localData())) {   // v2.4: খালি ফোন ক্লাউড মুছবে না
+      status('⚠️ এই ফোনে data খালি — ক্লাউডের data অক্ষত আছে');
+      rawRemove.call(localStorage, K_DIRTY);
+      return;
+    } // আগের আপলোড শেষ হয়নি (যেমন নেট নেই) — শেষ হলে আবার পাঠানো হবে
     uploading = true; again = false;
     const mySeq = seq;
     try {
       const data = localData();
-      if (new Blob([JSON.stringify(data)]).size > 900000) {   // Firestore একটি ডকুমেন্ট ~1MB এর বেশি নিতে পারে না
-        status('⚠️ ডেটা খুব বড় — ক্লাউডে সেভ হচ্ছে না। Backup Copy করে রাখুন');
+      const bytes = new Blob([JSON.stringify(data)]).size;
+      if (bytes > 900000) {   // Firestore একটি ডকুমেন্ট ~1MB এর বেশি নিতে পারে না
+        status('❌ ডেটা সীমা ছাড়িয়েছে — ক্লাউডে সেভ হচ্ছে না!');
+        msg('❌ আপনার data ক্লাউডের সীমা (~১MB) ছাড়িয়ে গেছে, তাই নতুন পরিবর্তন ক্লাউডে যাচ্ছে না। এখনই Backup Copy করে রাখুন এবং পুরনো বছরের data মুছুন।', false);
+        if (!sizeWarned) { sizeWarned = true; toast('ডেটা খুব বড় — ক্লাউডে সেভ হচ্ছে না! Backup নিন', '⚠️', 7000); }
         return;
       }
+      sizeWarned = false;
       const ts = Date.now();
       status('⏳ আপলোড হচ্ছে...');
       await setDoc(doc(db, 'users', user.uid), {
@@ -4459,7 +4795,8 @@ if (!configured) {
       });
       rawSet.call(localStorage, K_TS, String(ts));
       if (mySeq === seq) rawRemove.call(localStorage, K_DIRTY);   // মাঝখানে নতুন বদল হলে dirty থাকবে
-      status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString());
+      cloudHasData = hasRealData(data);
+      status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString() + (bytes > 700000 ? ' • ডেটা সীমার কাছাকাছি, Backup রাখুন' : ''));
     } catch (e) {
       status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে');
       console.error(e);
@@ -4470,6 +4807,8 @@ if (!configured) {
   }
 
   function applyRemote(remote) {
+    const cur = localData();
+    if (hasRealData(cur)) stash(cur, Number(rawGet.call(localStorage, K_TS) || 0));   // v2.4: আগের data সংরক্ষণ
     applying = true;
     try {
       Object.keys(localData()).forEach(k => rawRemove.call(localStorage, k));
@@ -4481,34 +4820,55 @@ if (!configured) {
   }
 
   let first = true;
+
+  async function resolveConflict(remote, sameUser, localTs) {
+    conflictOpen = true;
+    const warn = (prevUid && !sameUser)
+      ? '<div style="color:var(--danger);font-weight:800;margin-bottom:8px;">⚠️ এই ফোনে আগে অন্য Google অ্যাকাউন্টে লগইন ছিল — সতর্ক হয়ে বাছুন।</div>' : '';
+    const choice = await ask('কোন data রাখবেন?',
+      warn + 'ক্লাউডে এবং এই ফোনে — দুই জায়গাতেই আলাদা data আছে।' +
+      '<div style="margin-top:10px;">' + line(IC.cloud, 'ক্লাউডের data', remote.data, remote.updatedAt, 'শেষ আপডেট') +
+      line(IC.phone, 'এই ফোনের data', localData(), localTs, 'শেষ সিঙ্ক') + '</div>' +
+      '<div style="color:var(--text-secondary);font-size:12px;">যেটা বাদ যাবে সেটা সংরক্ষিত থাকবে — পরে Backup পেজের "আগের data ফিরিয়ে আনুন" দিয়ে ফেরত পাবেন।</div>',
+      [{ label: 'ক্লাউডের data নিন', icon: IC.cloud, value: 'cloud', primary: true }, { label: 'এই ফোনের data রাখুন', icon: IC.phone, value: 'local' }]);
+    if (choice === 'cloud') { applyRemote(remote); status('✅ ক্লাউডের data লোড হয়েছে'); }
+    else { stash(remote.data, remote.updatedAt); ready = true; conflictOpen = false; rawSet.call(localStorage, K_DIRTY, '1'); seq++; await upload(true); }
+    ready = true; conflictOpen = false;
+  }
+
   function listen() {
     if (unsub) unsub();
+    ready = false; cloudHasData = false;
     unsub = onSnapshot(doc(db, 'users', user.uid), snap => {
       if (snap.metadata.hasPendingWrites) return;
+      if (conflictOpen) return;
       const localTs = Number(rawGet.call(localStorage, K_TS) || 0);
       const hasLocal = hasRealData(localData());
       const isFirst = first; first = false;
 
       if (!snap.exists()) {            // ক্লাউড খালি → লোকাল data আপলোড
+        ready = true; cloudHasData = false; lastRemote = null;
         if (hasLocal) upload(); else status('✅ লগইন হয়েছে');
         return;
       }
       const remote = snap.data();
+      lastRemote = remote;
+      cloudHasData = hasRealData(remote.data);
       const sameUser = prevUid === user.uid;
 
       if (!hasLocal) {
-        if (hasRealData(remote.data)) { applyRemote(remote); toast('ক্লাউড থেকে data ফিরে এসেছে ☁️'); status('✅ ক্লাউড থেকে data নামানো হয়েছে'); }
+        ready = true;
+        if (cloudHasData) { applyRemote(remote); toast('ক্লাউড থেকে data ফিরে এসেছে ☁️'); status('✅ ক্লাউড থেকে data নামানো হয়েছে'); }
         else status('✅ সিঙ্ক আছে');
         return;
       }
 
       if (isFirst && (!sameUser || (isDirty() && (remote.updatedAt || 0) > localTs))) {
-        // এই ফোনে ও ক্লাউডে — দুই জায়গাতেই আলাদা data আছে
-        const useCloud = confirm('ক্লাউডে আপনার আগের data আছে।\n\nOK = ক্লাউডের data নিন (এই ফোনের data বদলে যাবে)\nCancel = এই ফোনের data রাখুন (ক্লাউডের data বদলে যাবে)');
-        if (useCloud) { applyRemote(remote); status('✅ ক্লাউডের data লোড হয়েছে'); }
-        else upload();
+        // দুই জায়গাতেই আলাদা data আছে — ব্যবহারকারী বাছবে
+        resolveConflict(remote, sameUser, localTs);
         return;
       }
+      ready = true;
       if ((remote.updatedAt || 0) > localTs && !isDirty()) { applyRemote(remote); status('✅ অন্য ডিভাইসের আপডেট এসেছে'); return; }
       if (isDirty()) { upload(); return; }
       status('✅ সিঙ্ক আছে');
@@ -4518,6 +4878,7 @@ if (!configured) {
   function render() {
     $('cloudOut').style.display = user ? 'none' : 'block';
     $('cloudIn').style.display = user ? 'block' : 'none';
+    refreshPrev();
     if (user) {
       $('cloudName').textContent = user.displayName || 'User';
       $('cloudEmail').textContent = user.email || '';
@@ -4526,7 +4887,7 @@ if (!configured) {
   }
 
   onAuthStateChanged(auth, u => {
-    user = u; render();
+    user = u; ready = false; render();
     if (u) { first = true; prevUid = rawGet.call(localStorage, K_UID); rawSet.call(localStorage, K_UID, u.uid); listen(); }
     else if (unsub) { unsub(); unsub = null; }
   });
@@ -4550,7 +4911,45 @@ if (!configured) {
     await signOut(auth); rawRemove.call(localStorage, K_UID);
     msg('লগআউট হয়েছে।', true);
   };
-  window.cloudSyncNow = async function () { msg(''); await upload(); };
+  window.cloudSyncNow = async function () {
+    msg('');
+    if (!ready) { status('⏳ ক্লাউড যাচাই হচ্ছে — একটু অপেক্ষা করুন'); return; }
+    if (cloudHasData && !hasRealData(localData())) {   // খালি ফোন → ক্লাউড মুছে ফেলার আগে সতর্কতা
+      const c = await ask('ফোনে কোনো data নেই', 'এখন সিঙ্ক করলে ক্লাউডের data-ও খালি হয়ে যাবে। আপনি কি ক্লাউড থেকে data ফিরিয়ে আনতে চান?',
+        [{ label: 'ক্লাউড থেকে data আনুন', icon: IC.cloud, value: 'cloud', primary: true }, { label: 'বাতিল', value: 'no' }, { label: 'ক্লাউডও খালি করুন', value: 'wipe' }]);
+      if (c === 'cloud' && lastRemote) { applyRemote(lastRemote); status('✅ ক্লাউড থেকে data নামানো হয়েছে'); }
+      else if (c === 'wipe') await upload(true);
+      return;
+    }
+    await upload();
+  };
+
+  window.cloudRestorePrev = async function () {
+    const p = getPrev();
+    if (!p) { refreshPrev(); return; }
+    const ch = await ask('↩️ আগের data ফিরিয়ে আনবেন?',
+      line(IC.save, 'সংরক্ষিত আগের data', p.data, p.dataTs, 'ওই data-র শেষ সিঙ্ক') + line(IC.phone, 'এখনকার data', localData(), Number(rawGet.call(localStorage, K_TS) || 0), 'শেষ সিঙ্ক') +
+      '<div style="color:var(--text-secondary);font-size:12px;">ফিরিয়ে আনলে এখনকার data সরে যাবে (সেটাও সংরক্ষিত থাকবে) এবং ক্লাউডেও আগের data চলে যাবে।</div>',
+      [{ label: 'হ্যাঁ, ফিরিয়ে আনুন', icon: IC.undo, value: 'yes', primary: true }, { label: 'বাতিল', value: 'no' }]);
+    if (ch !== 'yes') return;
+    const cur = localData();
+    applying = true;
+    try {
+      Object.keys(cur).forEach(k => rawRemove.call(localStorage, k));
+      Object.keys(p.data).forEach(k => { if (k.startsWith('lc_')) rawSet.call(localStorage, k, p.data[k]); });
+    } finally { applying = false; }
+    if (hasRealData(cur)) stash(cur, Number(rawGet.call(localStorage, K_TS) || 0)); else { rawRemove.call(localStorage, K_PREV); refreshPrev(); }
+    if (typeof window.reloadAllData === 'function') window.reloadAllData();
+    seq++; rawSet.call(localStorage, K_DIRTY, '1');
+    toast('আগের data ফিরে এসেছে', '↩️');
+    if (user) await upload(true);
+  };
+
+  // অ্যাপ ব্যাকগ্রাউন্ডে গেলে / নেট ফিরলে বাকি পরিবর্তন পাঠাও (debounce এখন ৬ সেকেন্ড)
+  const flush = () => { if (user && ready && isDirty()) { clearTimeout(timer); upload(); } };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
+  window.addEventListener('online', flush);
 }
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

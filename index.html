@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.6
+  Leave Count Application v2.8
+  v2.8: Login robustness — failed/closed Google login now always shows the reason (code) instead of failing silently;
+        added a fallback "অন্য পদ্ধতিতে চেষ্টা করুন" (redirect) button; Firestore permission/connection errors show their code.
+  v2.7: Fix — "কোন data রাখবেন?" dialog appeared wrongly after offline edits. Identical phone/cloud data now merges
+        silently; same-account unsynced edits win automatically (cloud copy is stashed for undo); the dialog is
+        shown only when a different/unknown Google account's data differs.
   v2.6: Leave page polish — employee avatar is now an SVG "employee" icon with verified badge (initials removed);
         stat cards get icons + accent bars; Leave Usage becomes a donut ring with per-type progress bars (turn red
         when over limit); monthly cards highlight months that have data; limit warning uses an SVG icon.
@@ -2367,6 +2372,7 @@
           <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.8 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
           Google দিয়ে লগইন করুন
         </button>
+        <button id="gLoginAlt" class="btn" onclick="cloudLoginAlt()" style="display:none;width:100%;margin-top:10px;padding:12px;background:transparent;color:var(--text);border:1.5px dashed var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;box-sizing:border-box;">লগইন হচ্ছে না? অন্য পদ্ধতিতে চেষ্টা করুন</button>
       </div>
       <div id="cloudIn" style="display:none;">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
@@ -2387,7 +2393,7 @@
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.6</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.8</div>
     </div>
 
     <!-- Info Card -->
@@ -4798,7 +4804,8 @@ if (!configured) {
       cloudHasData = hasRealData(data);
       status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString() + (bytes > 700000 ? ' • ডেটা সীমার কাছাকাছি, Backup রাখুন' : ''));
     } catch (e) {
-      status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে');
+      status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে' + (e && e.code ? ' (' + e.code + ')' : ''));
+      if (e && e.code === 'permission-denied') msg('❌ ক্লাউডে লেখার অনুমতি নেই (permission-denied)। Firebase Console > Firestore > Rules ঠিক করুন।', false);
       console.error(e);
     } finally {
       uploading = false;
@@ -4820,6 +4827,15 @@ if (!configured) {
   }
 
   let first = true;
+
+  // v2.7: দুই পাশের data হুবহু এক কিনা (শুধু lc_ কী)
+  function sameData(a, b) {
+    const ka = Object.keys(a || {}).filter(k => k.startsWith('lc_')).sort();
+    const kb = Object.keys(b || {}).filter(k => k.startsWith('lc_')).sort();
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) { if (ka[i] !== kb[i] || a[ka[i]] !== b[kb[i]]) return false; }
+    return true;
+  }
 
   async function resolveConflict(remote, sameUser, localTs) {
     conflictOpen = true;
@@ -4863,16 +4879,35 @@ if (!configured) {
         return;
       }
 
-      if (isFirst && (!sameUser || (isDirty() && (remote.updatedAt || 0) > localTs))) {
-        // দুই জায়গাতেই আলাদা data আছে — ব্যবহারকারী বাছবে
+      // v2.7: ফোন ও ক্লাউডের data হুবহু এক হলে কোনো conflict নেই — শুধু সিঙ্কের হিসাব মিলিয়ে নাও।
+      // (অফলাইনে করা বদল Firestore নিজে পরে পাঠিয়ে দেয়; অ্যাপ বন্ধ থাকলে লোকাল 'dirty' চিহ্ন পুরনো থেকে যেত,
+      //  তাই আগে ভুল করে "কোন data রাখবেন?" ডায়ালগ আসত।)
+      if (sameData(localData(), remote.data)) {
+        ready = true;
+        rawSet.call(localStorage, K_TS, String(remote.updatedAt || localTs || Date.now()));
+        rawRemove.call(localStorage, K_DIRTY);
+        status('✅ সিঙ্ক আছে');
+        return;
+      }
+      // ডায়ালগ শুধু তখনই, যখন এই ফোনে অন্য (বা অজানা) Google অ্যাকাউন্টের data আছে এবং data আলাদা
+      if (isFirst && !sameUser) {
         resolveConflict(remote, sameUser, localTs);
         return;
       }
       ready = true;
-      if ((remote.updatedAt || 0) > localTs && !isDirty()) { applyRemote(remote); status('✅ অন্য ডিভাইসের আপডেট এসেছে'); return; }
-      if (isDirty()) { upload(); return; }
+      // একই অ্যাকাউন্ট + এই ফোনে অসিঙ্ক বদল আছে → এই ফোনের data-ই সর্বশেষ। ক্লাউডেরটা সংরক্ষণ করে আপলোড।
+      if (isDirty()) {
+        if ((remote.updatedAt || 0) > localTs) stash(remote.data, remote.updatedAt);
+        upload();
+        return;
+      }
+      if ((remote.updatedAt || 0) > localTs) { applyRemote(remote); status('✅ অন্য ডিভাইসের আপডেট এসেছে'); return; }
       status('✅ সিঙ্ক আছে');
-    }, err => { console.error(err); status('⚠️ ক্লাউডের সাথে সংযোগ হয়নি'); });
+    }, err => {
+      console.error(err);
+      status('⚠️ ক্লাউডের সাথে সংযোগ হয়নি (' + (err.code || 'error') + ')');
+      if (err.code === 'permission-denied') msg('❌ ক্লাউড data পড়ার অনুমতি নেই (permission-denied)। Firebase Console > Firestore > Rules-এ ব্যবহারকারীকে নিজের ডকুমেন্টে অনুমতি দিন।', false);
+    });
   }
 
   function render() {
@@ -4891,18 +4926,46 @@ if (!configured) {
     if (u) { first = true; prevUid = rawGet.call(localStorage, K_UID); rawSet.call(localStorage, K_UID, u.uid); listen(); }
     else if (unsub) { unsub(); unsub = null; }
   });
-  getRedirectResult(auth).catch(e => msg('লগইন ব্যর্থ: ' + (e.code || e.message), false));
+  getRedirectResult(auth).catch(e => loginErr(e));
 
+  // v2.8: লগইন ব্যর্থ হলে এখন সবসময় কারণ দেখায় (আগে popup বন্ধ হলে কিছুই দেখাত না)
+  function loginErr(e) {
+    const c = (e && (e.code || e.message)) || 'unknown';
+    const map = {
+      'auth/popup-closed-by-user': 'লগইন সম্পন্ন হয়নি — লগইন উইন্ডো বন্ধ হয়ে গেছে। আবার চেষ্টা করুন; বারবার হলে নিচের "অন্য পদ্ধতিতে চেষ্টা করুন" চাপুন।',
+      'auth/cancelled-popup-request': 'লগইন সম্পন্ন হয়নি — আবার একবার চাপুন।',
+      'auth/unauthorized-domain': 'এই ঠিকানা Firebase-এ অনুমোদিত নয়। (Firebase Console > Authentication > Settings > Authorized domains-এ srakib009.github.io যোগ করুন)',
+      'auth/network-request-failed': 'ইন্টারনেট সংযোগ নেই বা খুব দুর্বল। নেট ঠিক করে আবার চেষ্টা করুন।',
+      'auth/operation-not-supported-in-this-environment': 'এই ব্রাউজারে লগইন সমর্থিত নয়। Chrome ব্রাউজারে খুলে চেষ্টা করুন।',
+      'auth/web-storage-unsupported': 'ব্রাউজারে cookie/storage বন্ধ আছে। Chrome-এ cookie চালু করে চেষ্টা করুন।',
+      'auth/internal-error': 'লগইনে অভ্যন্তরীণ ত্রুটি হয়েছে। আবার চেষ্টা করুন বা অন্য পদ্ধতি ব্যবহার করুন।',
+      'auth/operation-not-allowed': 'Firebase-এ Google লগইন চালু করা নেই।',
+      'auth/user-disabled': 'এই অ্যাকাউন্টটি বন্ধ করা আছে।'
+    };
+    const soft = c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request';
+    msg((soft ? '⚠️ ' : '❌ ') + (map[c] || 'লগইন হয়নি।') + ' (' + c + ')', false);
+    const alt = $('gLoginAlt'); if (alt) alt.style.display = 'block';
+  }
   window.cloudLogin = async function () {
     msg('');
+    const btn = $('gLoginBtn'); if (btn) { btn.disabled = true; btn.style.opacity = '.6'; }
     try {
       const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, p);
     } catch (e) {
-      if (e.code === 'auth/popup-blocked') { try { await signInWithRedirect(auth, new GoogleAuthProvider()); return; } catch (_) {} }
-      if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request')
-        msg('❌ লগইন হয়নি: ' + (e.code || e.message), false);
-    }
+      if (e.code === 'auth/popup-blocked') {
+        try { await signInWithRedirect(auth, new GoogleAuthProvider()); return; } catch (e2) { loginErr(e2); return; }
+      }
+      loginErr(e);
+    } finally { if (btn) { btn.disabled = false; btn.style.opacity = ''; } }
+  };
+  // বিকল্প: redirect পদ্ধতি (popup কাজ না করলে)
+  window.cloudLoginAlt = async function () {
+    msg('⏳ Google লগইন পাতায় নেওয়া হচ্ছে...', true);
+    try {
+      const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+      await signInWithRedirect(auth, p);
+    } catch (e) { loginErr(e); }
   };
   window.cloudLogout = async function () {
     if (!confirm('লগআউট করবেন? এই ফোনের data ফোনেই থাকবে।')) return;

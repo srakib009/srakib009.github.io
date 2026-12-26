@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.10
+  Leave Count Application v2.11
+  v2.11: Data-loss hardening + rescue tools.
+         (1) A cache-only "document does not exist" answer is no longer trusted as "cloud is empty" — the server is
+             asked directly (getDocFromServer) before anything is applied or uploaded.
+         (2) An empty cloud copy can no longer replace real phone data (phone data is pushed up instead).
+         (3) Auto-upload that would shrink the cloud copy to less than half asks first.
+         (4) New "ডেটা উদ্ধার" card (Backup page): search the cloud and the phone's own safety copies and restore.
   v2.10: Fix — after an offline edit the cloud status spun forever ("সিঙ্ক হচ্ছে...") and "এখনই সিঙ্ক" did nothing:
          Firestore keeps the offline write queued, the app ignored snapshots with pending writes and the server
          acknowledgement fires no new snapshot. Now pending writes are tracked with waitForPendingWrites;
@@ -2505,7 +2511,21 @@
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.10</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.11</div>
+    </div>
+
+    <!-- Rescue Card (v2.11) -->
+    <div class="card" id="rescueCard">
+      <div class="card-title">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.9 4.9 4.3 4.3M14.8 14.8l4.3 4.3M14.8 9.2l4.3-4.3M4.9 19.1l4.3-4.3"/></svg>
+        ডেটা উদ্ধার
+      </div>
+      <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;margin-bottom:12px;">data হারিয়ে গেলে এখান থেকে খুঁজুন। ক্লাউডে এবং ফোনের নিজস্ব নিরাপত্তা কপিতে দেখা হয়। কিছু বদলাবে না, আপনি "ফিরিয়ে আনুন" চাপলে তবেই বদলাবে।</div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn cs-btn" onclick="rescueCloud()" style="flex:1;padding:12px;background:linear-gradient(135deg,#1a56db,#4f46e5);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>ক্লাউডে খুঁজুন</button>
+        <button class="btn cs-btn" onclick="rescueLocal()" style="flex:1;padding:12px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>ফোনে খুঁজুন</button>
+      </div>
+      <div id="rescueOut" style="margin-top:12px;"></div>
     </div>
 
     <!-- Info Card -->
@@ -4769,13 +4789,13 @@ await new Promise(function (resolve) {
   if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 });
 let initializeApp, getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut,
-    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites;
+    initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites, getDocFromServer;
 let fbLoadFailed = false;
 try {
   ({ initializeApp } = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"));
   ({ getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } =
     await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"));
-  ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites } =
+  ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, setDoc, onSnapshot, waitForPendingWrites, getDocFromServer } =
     await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"));
 } catch (e) { fbLoadFailed = true; console.error('Firebase load failed', e); }
 
@@ -4908,7 +4928,7 @@ if (!configured || fbLoadFailed) {
   const b = $('gLoginBtn');
   if (b) { b.disabled = true; b.style.opacity = '.5'; }
   msg(fbLoadFailed ? '⚠️ ক্লাউড সিঙ্ক চালু করা যায়নি — ইন্টারনেট চালু করে অ্যাপ আবার খুলুন। (ফোনের data নিরাপদ আছে)' : '⚠️ Firebase config এখনও বসানো হয়নি।', false);
-  window.cloudLogin = window.cloudLogout = window.cloudSyncNow = window.cloudRestorePrev = function () {};
+  window.cloudLogin = window.cloudLogout = window.cloudSyncNow = window.cloudRestorePrev = window.rescueCloud = window.rescueLocal = function () {};
 } else {
   const app = initializeApp(cfg);
   const auth = getAuth(app);
@@ -4917,6 +4937,7 @@ if (!configured || fbLoadFailed) {
   let user = null, unsub = null, applying = false, timer = null, uploading = false, again = false, seq = 0;
   let ready = false, cloudHasData = false, lastRemote = null, sizeWarned = false, conflictOpen = false;   // v2.4
   let flushing = false, slowTimer = null;   // v2.10
+  let serverOK = false, verifying = false, shrinkOpen = false, shrinkSnoozed = false;   // v2.11
 
   const isDirty = () => rawGet.call(localStorage, K_DIRTY) === '1';
 
@@ -4945,6 +4966,12 @@ if (!configured || fbLoadFailed) {
       rawRemove.call(localStorage, K_DIRTY);
       return;
     } // আগের আপলোড শেষ হয়নি (যেমন নেট নেই) — শেষ হলে আবার পাঠানো হবে
+    // v2.11: ক্লাউডের data অর্ধেকের নিচে নেমে যাবে? আগে জিজ্ঞেস করো — স্বয়ংক্রিয়ভাবে মুছো না
+    if (force !== true && cloudHasData && lastRemote && !shrinkSnoozed) {
+      const rr = summarize(lastRemote.data), ll = summarize(localData());
+      const rs = rr.ot + rr.lv, ls = ll.ot + ll.lv;
+      if (rs >= 5 && ls < rs * 0.5) { askShrink(); return; }
+    }
     uploading = true; again = false;
     const mySeq = seq;
     try {
@@ -4966,6 +4993,7 @@ if (!configured || fbLoadFailed) {
       rawSet.call(localStorage, K_TS, String(ts));
       if (mySeq === seq) rawRemove.call(localStorage, K_DIRTY);   // মাঝখানে নতুন বদল হলে dirty থাকবে
       cloudHasData = hasRealData(data);
+      lastRemote = { data, updatedAt: ts };
       status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString() + (bytes > 700000 ? ' • ডেটা সীমার কাছাকাছি, Backup রাখুন' : ''));
     } catch (e) {
       status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে' + (e && e.code ? ' (' + e.code + ')' : ''));
@@ -5016,34 +5044,41 @@ if (!configured || fbLoadFailed) {
     ready = true; conflictOpen = false;
   }
 
-  function listen() {
-    if (unsub) unsub();
-    ready = false; cloudHasData = false;
-    clearTimeout(slowTimer);
-    // v2.10: ১২ সেকেন্ডেও ক্লাউডের সাড়া না এলে অন্তহীন ঘূর্ণির বদলে পরিষ্কার বার্তা
-    slowTimer = setTimeout(() => { if (!ready && user) status('⚠️ ক্লাউডের সাথে সংযোগ ধীর — আপনার data ফোনে নিরাপদ আছে, সংযোগ হলে নিজেই সিঙ্ক হবে'); }, 12000);
-    unsub = onSnapshot(doc(db, 'users', user.uid), snap => {
-      if (snap.metadata.hasPendingWrites) {
-        // v2.10 FIX: আগের সেশনে অফলাইনে করা লেখা Firestore-এর কাছে অপেক্ষায় আছে।
-        // আগে এই অবস্থায় অ্যাপ কিছুই করত না, আর সার্ভার গ্রহণ করলে নতুন কোনো ঘোষণাও আসে না —
-        // ফলে "সিঙ্ক হচ্ছে..." চিরকাল ঘুরত ও বাটন কাজ করত না।
-        if (uploading) return;   // এই সেশনের নিজের আপলোড — upload() নিজেই সামলাবে
-        const pend = snap.exists() ? snap.data() : null;
-        if (!ready) { ready = true; clearTimeout(slowTimer); cloudHasData = !!(pend && hasRealData(pend.data)); status('⏳ অফলাইনে করা বদল ক্লাউডে পাঠানো হচ্ছে...'); }
-        if (!flushing) {
-          flushing = true;
-          waitForPendingWrites(db).then(() => {
-            flushing = false;
-            if (pend && sameData(localData(), pend.data)) {      // পাঠানো data = এখনকার data → সিঙ্ক সম্পূর্ণ
-              rawSet.call(localStorage, K_TS, String(pend.updatedAt || Date.now()));
-              rawRemove.call(localStorage, K_DIRTY);
-              status('✅ ক্লাউডে সেভ হয়েছে');
-            } else if (isDirty()) { upload(); }                   // অপেক্ষার সময়ে আরও বদল হয়েছে
-            else status('✅ সিঙ্ক আছে');
-          }).catch(() => { flushing = false; });
-        }
-        return;
-      }
+  // v2.11: ক্যাশ থেকে আসা "ডকুমেন্ট নেই" মানে ক্লাউড খালি নয় — হয়তো সংযোগ হয়নি। সার্ভারকে সরাসরি জিজ্ঞেস করো।
+  async function verifyServer() {
+    if (verifying || !user) return;
+    verifying = true;
+    const uid0 = user.uid;
+    try {
+      const snap = await getDocFromServer(doc(db, 'users', uid0));
+      if (!user || user.uid !== uid0) return;
+      serverOK = true; clearTimeout(slowTimer);
+      processSnap(snap);
+    } catch (e) {
+      console.warn('server check failed', e && e.code);
+      if (e && e.code === 'permission-denied') msg('❌ ক্লাউড data পড়ার অনুমতি নেই (permission-denied)। Firebase Rules দেখুন।', false);
+      else if (!ready) status('⏳ ক্লাউডের সাথে সংযোগ হচ্ছে — আপনার data ফোনে নিরাপদ আছে');
+    } finally { verifying = false; }
+  }
+
+  async function askShrink() {
+    if (shrinkOpen || conflictOpen) return;
+    shrinkOpen = true;
+    const phone = localData();
+    const choice = await ask('ফোনের data অনেক কম দেখাচ্ছে',
+      'ক্লাউডে অনেক বেশি data আছে, কিন্তু এই ফোনে অনেক কম। এখন সিঙ্ক করলে ক্লাউডের বেশি data মুছে যাবে।' +
+      '<div style="margin-top:10px;">' + line(IC.cloud, 'ক্লাউডের data', lastRemote.data, lastRemote.updatedAt, 'শেষ আপডেট') +
+      line(IC.phone, 'এই ফোনের data', phone, Number(rawGet.call(localStorage, K_TS) || 0), 'শেষ সিঙ্ক') + '</div>',
+      [{ label: 'ক্লাউডের data নিন (নিরাপদ)', icon: IC.cloud, value: 'cloud', primary: true },
+       { label: 'ফোনের data দিয়েই ক্লাউড বদলান', icon: IC.phone, value: 'local' },
+       { label: 'এখন কিছু করবেন না', value: 'later' }]);
+    shrinkOpen = false;
+    if (choice === 'cloud') { applyRemote(lastRemote); status('✅ ক্লাউডের data লোড হয়েছে'); }
+    else if (choice === 'local') { stash(lastRemote.data, lastRemote.updatedAt); await upload(true); }
+    else { shrinkSnoozed = true; status('⚠️ সিঙ্ক থামানো আছে — ফোন ও ক্লাউডের data আলাদা। "এখনই সিঙ্ক" চাপলে আবার জিজ্ঞেস করবে'); }
+  }
+
+  function processSnap(snap) {
       if (conflictOpen) return;
       clearTimeout(slowTimer);
       const localTs = Number(rawGet.call(localStorage, K_TS) || 0);
@@ -5083,6 +5118,8 @@ if (!configured || fbLoadFailed) {
         return;
       }
       ready = true;
+      // v2.11: ক্লাউডে আসল data নেই কিন্তু ফোনে আছে → ফোনের data মুছো না, বরং ক্লাউড ভরে দাও
+      if (!cloudHasData) { upload(); return; }
       // একই অ্যাকাউন্ট + এই ফোনে অসিঙ্ক বদল আছে → এই ফোনের data-ই সর্বশেষ। ক্লাউডেরটা সংরক্ষণ করে আপলোড।
       if (isDirty()) {
         if ((remote.updatedAt || 0) > localTs) stash(remote.data, remote.updatedAt);
@@ -5091,6 +5128,39 @@ if (!configured || fbLoadFailed) {
       }
       if ((remote.updatedAt || 0) > localTs) { applyRemote(remote); status('✅ অন্য ডিভাইসের আপডেট এসেছে'); return; }
       status('✅ সিঙ্ক আছে');
+  }
+
+  function listen() {
+    if (unsub) unsub();
+    ready = false; cloudHasData = false; serverOK = false;
+    clearTimeout(slowTimer);
+    // v2.10: ১২ সেকেন্ডেও ক্লাউডের সাড়া না এলে অন্তহীন ঘূর্ণির বদলে পরিষ্কার বার্তা
+    slowTimer = setTimeout(() => { if (!ready && user) status('⚠️ ক্লাউডের সাথে সংযোগ ধীর — আপনার data ফোনে নিরাপদ আছে, সংযোগ হলে নিজেই সিঙ্ক হবে'); }, 12000);
+    unsub = onSnapshot(doc(db, 'users', user.uid), snap => {
+      if (snap.metadata.hasPendingWrites) {
+        // v2.10 FIX: আগের সেশনে অফলাইনে করা লেখা Firestore-এর কাছে অপেক্ষায় আছে।
+        // আগে এই অবস্থায় অ্যাপ কিছুই করত না, আর সার্ভার গ্রহণ করলে নতুন কোনো ঘোষণাও আসে না —
+        // ফলে "সিঙ্ক হচ্ছে..." চিরকাল ঘুরত ও বাটন কাজ করত না।
+        if (uploading) return;   // এই সেশনের নিজের আপলোড — upload() নিজেই সামলাবে
+        const pend = snap.exists() ? snap.data() : null;
+        if (!ready) { ready = true; clearTimeout(slowTimer); cloudHasData = !!(pend && hasRealData(pend.data)); status('⏳ অফলাইনে করা বদল ক্লাউডে পাঠানো হচ্ছে...'); }
+        if (!flushing) {
+          flushing = true;
+          waitForPendingWrites(db).then(() => {
+            flushing = false;
+            if (pend && sameData(localData(), pend.data)) {      // পাঠানো data = এখনকার data → সিঙ্ক সম্পূর্ণ
+              rawSet.call(localStorage, K_TS, String(pend.updatedAt || Date.now()));
+              rawRemove.call(localStorage, K_DIRTY);
+              status('✅ ক্লাউডে সেভ হয়েছে');
+            } else if (isDirty()) { upload(); }                   // অপেক্ষার সময়ে আরও বদল হয়েছে
+            else status('✅ সিঙ্ক আছে');
+          }).catch(() => { flushing = false; });
+        }
+        return;
+      }
+      if (!serverOK && snap.metadata.fromCache) { verifyServer(); return; }   // v2.11: ক্যাশের উত্তর বিশ্বাস নয়
+      if (!snap.metadata.fromCache) serverOK = true;
+      processSnap(snap);
     }, err => {
       console.error(err);
       status('⚠️ ক্লাউডের সাথে সংযোগ হয়নি (' + (err.code || 'error') + ')');
@@ -5163,7 +5233,7 @@ if (!configured || fbLoadFailed) {
     msg('লগআউট হয়েছে।', true);
   };
   window.cloudSyncNow = async function () {
-    msg('');
+    msg(''); shrinkSnoozed = false;
     if (!ready) { status('⏳ ক্লাউড যাচাই হচ্ছে — নেট ধীর হলে সময় লাগে। আপনার data ফোনে নিরাপদ'); return; }
     if (cloudHasData && !hasRealData(localData())) {   // খালি ফোন → ক্লাউড মুছে ফেলার আগে সতর্কতা
       const c = await ask('ফোনে কোনো data নেই', 'এখন সিঙ্ক করলে ক্লাউডের data-ও খালি হয়ে যাবে। আপনি কি ক্লাউড থেকে data ফিরিয়ে আনতে চান?',
@@ -5173,6 +5243,79 @@ if (!configured || fbLoadFailed) {
       return;
     }
     await upload();
+  };
+
+
+  // ================= v2.11: ডেটা উদ্ধার =================
+  function rescueNote(kind, text) {
+    const out = $('rescueOut'); out.textContent = '';
+    const d = document.createElement('div'); d.className = 'cs-pill ' + kind; d.style.marginBottom = '0';
+    paint(d, kind, text); out.appendChild(d);
+  }
+  function rescueRow(icon, name, d, ts, tsLabel, onRestore) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = line(icon, name, d, ts, tsLabel);
+    const btn = document.createElement('button');
+    btn.className = 'btn cs-btn';
+    btn.style.cssText = 'width:100%;padding:11px;margin:-2px 0 12px;background:linear-gradient(135deg,#1a56db,#4f46e5);color:#fff;border:none;border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;';
+    btn.insertAdjacentHTML('beforeend', IC.undo); btn.appendChild(document.createTextNode('এই data ফিরিয়ে আনুন'));
+    btn.onclick = onRestore;
+    wrap.appendChild(btn);
+    return wrap;
+  }
+  async function rescueApply(d, ts, label, fromCloud) {
+    const cur = localData();
+    const ch = await ask('এই data ফিরিয়ে আনবেন?',
+      line(IC.save, label, d, ts, 'সময়') + line(IC.phone, 'এখনকার data', cur, Number(rawGet.call(localStorage, K_TS) || 0), 'শেষ সিঙ্ক') +
+      '<div style="color:var(--text-secondary);font-size:12px;">এখনকার data সংরক্ষিত থাকবে ("আগের data ফিরিয়ে আনুন" দিয়ে ফেরত পাবেন)।</div>',
+      [{ label: 'হ্যাঁ, ফিরিয়ে আনুন', icon: IC.undo, value: 'yes', primary: true }, { label: 'বাতিল', value: 'no' }]);
+    if (ch !== 'yes') return;
+    if (hasRealData(cur)) stash(cur, Number(rawGet.call(localStorage, K_TS) || 0));
+    applying = true;
+    try {
+      Object.keys(localData()).forEach(k => rawRemove.call(localStorage, k));
+      Object.keys(d).forEach(k => { if (k.startsWith('lc_')) rawSet.call(localStorage, k, d[k]); });
+      if (fromCloud) { rawSet.call(localStorage, K_TS, String(ts || Date.now())); rawRemove.call(localStorage, K_DIRTY); }
+    } finally { applying = false; }
+    if (typeof window.reloadAllData === 'function') window.reloadAllData();
+    toast('data ফিরে এসেছে', '↩️');
+    $('rescueOut').textContent = '';
+    if (!fromCloud) { seq++; rawSet.call(localStorage, K_DIRTY, '1'); if (user && ready) await upload(true); }
+  }
+  window.rescueCloud = async function () {
+    if (!user) { rescueNote('warn', 'আগে উপরে Google দিয়ে লগইন করুন।'); return; }
+    rescueNote('busy', 'ক্লাউডে খোঁজা হচ্ছে...');
+    try {
+      const snap = await getDocFromServer(doc(db, 'users', user.uid));
+      if (!snap.exists()) { rescueNote('err', 'ক্লাউডে এই অ্যাকাউন্টের কোনো ডকুমেন্ট নেই। (ID: ' + user.uid.slice(0, 8) + '…)'); return; }
+      const r = snap.data();
+      if (!hasRealData(r.data)) { rescueNote('warn', 'ক্লাউডে ডকুমেন্ট আছে, কিন্তু ভেতরে Leave / Overtime / Employee data নেই। শেষ আপডেট: ' + fmtTs(r.updatedAt)); return; }
+      const out = $('rescueOut'); out.textContent = '';
+      out.appendChild(rescueRow(IC.cloud, 'ক্লাউডের data', r.data, r.updatedAt, 'শেষ আপডেট', () => rescueApply(r.data, r.updatedAt, 'ক্লাউডের data', true)));
+    } catch (e) { rescueNote('err', 'ক্লাউডে পৌঁছানো যায়নি (' + ((e && e.code) || 'error') + ')। নেট ঠিক করে আবার চেষ্টা করুন।'); }
+  };
+  function idbSafetyCopy() {
+    return new Promise(res => {
+      try {
+        const rq = indexedDB.open('lc_safety', 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore('s'); } catch (e) {} };
+        rq.onsuccess = () => { try { const g = rq.result.transaction('s', 'readonly').objectStore('s').get('snap'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); } catch (e) { res(null); } };
+        rq.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+  }
+  window.rescueLocal = async function () {
+    rescueNote('busy', 'ফোনে খোঁজা হচ্ছে...');
+    const found = [];
+    const add = (name, d, t) => { if (d && typeof d === 'object' && hasRealData(d) && !found.some(f => sameData(f.d, d))) found.push({ name, d, t }); };
+    try { const o = JSON.parse(rawGet.call(localStorage, 'bk_snap') || 'null'); if (o) add('ফোনের স্বয়ংক্রিয় নিরাপত্তা কপি', o.d, o.t); } catch (e) {}
+    try { const raw = await idbSafetyCopy(); const o = raw ? JSON.parse(raw) : null; if (o) add('ফোনের গোপন নিরাপত্তা কপি (IndexedDB)', o.d, o.t); } catch (e) {}
+    const pv = getPrev(); if (pv) add('সিঙ্কের সময় বদলে যাওয়া আগের data', pv.data, pv.at);
+    const cur = localData();
+    const list = found.filter(f => !sameData(f.d, cur));
+    if (!list.length) { rescueNote('warn', found.length ? 'ফোনের কপিগুলো এখনকার data-র হুবহু একই — আলাদা কিছু পাওয়া যায়নি।' : 'ফোনে কোনো সংরক্ষিত data পাওয়া যায়নি।'); return; }
+    const out = $('rescueOut'); out.textContent = '';
+    list.forEach(f => out.appendChild(rescueRow(IC.save, f.name, f.d, f.t, 'সংরক্ষণের সময়', () => rescueApply(f.d, f.t, f.name, false))));
   };
 
   window.cloudRestorePrev = async function () {
@@ -5201,6 +5344,7 @@ if (!configured || fbLoadFailed) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
   window.addEventListener('pagehide', flush);
   window.addEventListener('online', flush);
+  window.addEventListener('online', () => { if (user && !serverOK) verifyServer(); });
 }
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

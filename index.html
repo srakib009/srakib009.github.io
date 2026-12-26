@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- 
-  Leave Count Application v2.11
+  Leave Count Application v2.12
+v2.12: 7-day cloud history in users/{uid}/history (needs matching Firestore rule).
   v2.11: Data-loss hardening + rescue tools.
          (1) A cache-only "document does not exist" answer is no longer trusted as "cloud is empty" — the server is
              asked directly (getDocFromServer) before anything is applied or uploaded.
@@ -1770,6 +1771,115 @@
     [data-theme="dark"] .osf-all:not(.active)    { background: linear-gradient(135deg, #312e81, #1e1b4b); color: #c7d2fe; border-color: #4338ca; }
 
   </style>
+<style>
+/* ===== v2.13 look: home header, contact, splash ===== */
+#home .home-header{position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;align-items:stretch;gap:16px;background:var(--sky,linear-gradient(150deg,#0b1026,#1b2a6b 55%,#4c2a85))!important;transition:background .6s}
+#home .home-header[data-sky=morning]{--sky:linear-gradient(160deg,#1e3a8a,#7c5cd6 55%,#f08a6c)}
+#home .home-header[data-sky=day]{--sky:linear-gradient(160deg,#0b3fae,#1677e8 60%,#22b8d6)}
+#home .home-header[data-sky=evening]{--sky:linear-gradient(160deg,#2a1b5e,#a2367f 58%,#ee7a45)}
+#home .home-header::before{content:""!important;position:absolute;z-index:-1;top:22px;right:26px;left:auto;bottom:auto;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffdf2,#ffd76a);box-shadow:0 0 0 14px rgba(255,230,150,.12),0 0 0 32px rgba(255,230,150,.06);opacity:1}
+#home .home-header[data-sky=night]::before{background:#eef2ff;box-shadow:inset -16px -6px 0 #b9c3ee,0 0 30px rgba(200,210,255,.6)}
+#home .home-header::after{content:""!important;position:absolute;z-index:-1;inset:0;width:auto;height:auto;border-radius:0;background:radial-gradient(1.5px 1.5px at 18% 22%,#fff,transparent),radial-gradient(1px 1px at 42% 12%,#fff,transparent),radial-gradient(1.5px 1.5px at 63% 36%,#fff,transparent),radial-gradient(1px 1px at 55% 60%,#fff,transparent),radial-gradient(1px 1px at 88% 58%,#fff,transparent),radial-gradient(1.5px 1.5px at 8% 70%,#fff,transparent);opacity:.8}
+#home .home-header[data-sky=day]::after{opacity:0}
+#home .home-title{font-size:38px;font-weight:900;letter-spacing:-1px;text-shadow:0 4px 18px rgba(0,0,0,.3)}
+#home .home-clock-card{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px)}
+#home .home-clock-ico{display:flex;color:#fff}
+#home .home-clock-txt{flex:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+#home #clockTime{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+
+#splash{background:radial-gradient(120% 70% at 50% 0%,#24347f,#0c1238 55%,#070a20)!important;overflow:hidden}
+#splash::before,#splash::after{content:"";position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(70px);opacity:.55;background:#7c3aed;top:-80px;left:-120px;animation:aur 8s ease-in-out infinite alternate;pointer-events:none}
+#splash::after{background:#06b6d4;top:auto;left:auto;bottom:-100px;right:-120px;animation-delay:-4s}
+#splash .splash-inner{position:relative;z-index:1}
+#splash .splash-logo{position:relative;width:108px;height:108px;border-radius:32px;border:0;background:linear-gradient(145deg,#4f7cff,#8b5cf6);box-shadow:0 18px 50px rgba(99,102,241,.6)}
+#splash .splash-logo::after{content:"";position:absolute;inset:-16px;border-radius:44px;border:1.5px solid rgba(255,214,110,.55);animation:pulse 2.4s ease-out infinite}
+#splash .splash-salam span{background:linear-gradient(100deg,#ffd76a,#fff6d5,#ffb84d,#ffd76a);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;animation:shine 5s linear infinite}
+#splash .splash-title{font-size:46px;font-weight:900}
+#splash .splash-btn{background:linear-gradient(100deg,#3b82f6,#8b5cf6,#ec4899);color:#fff;border:0;box-shadow:0 14px 36px rgba(139,92,246,.55);min-width:240px}
+#splash .splash-inner>*{animation:rise .7s both}
+#splash .splash-inner>:nth-child(2){animation-delay:.12s}
+#splash .splash-inner>:nth-child(n+3){animation-delay:.24s}
+#splash .splash-inner>:nth-child(6){animation-delay:.4s}
+
+.contact-hero{background:linear-gradient(180deg,#141a3d,#0b0f26)!important;border:1px solid rgba(255,255,255,.1);border-radius:30px;position:relative;overflow:hidden}
+.contact-hero::before{content:""!important;position:absolute;inset:0 0 auto 0;top:0;left:0;right:0;width:auto;height:150px;border-radius:0;background:linear-gradient(120deg,#2563eb,#7c3aed,#db2777)!important;clip-path:polygon(0 0,100% 0,100% 62%,0 100%);opacity:1}
+.contact-hero>*{position:relative;z-index:1}
+.contact-hero .contact-icon-wrap{width:136px;height:136px;padding:4px;box-sizing:border-box;border:0;border-radius:50%;background:conic-gradient(#ffd76a,#ec4899,#3b82f6,#22d3ee,#ffd76a)!important;box-shadow:0 14px 36px rgba(0,0,0,.45)}
+.contact-hero .contact-icon-wrap img{border-radius:50%!important;border:4px solid #141a3d;box-sizing:border-box}
+.contact-hero .admin-icon-wrap{display:none}
+.contact-hero .admin-badge{margin-top:-16px;z-index:2;border:3px solid #141a3d}
+.contact-hero .contact-name{font-size:28px;font-weight:900;color:#fff}
+.contact-hero .contact-desc{color:#c7d2fe;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:12px 14px;line-height:1.7}
+.contact-hero .tg-btn{border-radius:16px;padding-top:15px;padding-bottom:15px;justify-content:center;box-shadow:0 8px 20px rgba(0,0,0,.3);transition:transform .15s}
+.contact-hero .tg-btn:active{transform:scale(.96)}
+@keyframes aur{to{transform:translate(60px,50px) scale(1.2)}}
+@keyframes pulse{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+@keyframes shine{to{background-position:-250% 0}}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+@media (prefers-reduced-motion:reduce){#splash *,#splash::before,#splash::after,#splash .splash-logo::after{animation:none!important}}
+</style>
+<style>
+#splash .splash-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%;max-width:360px;margin:6px auto 22px;padding:0 4px;box-sizing:border-box}
+#splash .splash-cards button{display:flex;flex-direction:column;align-items:center;gap:9px;padding:15px 4px 13px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));backdrop-filter:blur(12px);color:#fff;font:800 13px inherit;font-family:inherit;cursor:pointer;box-shadow:0 12px 26px rgba(0,0,0,.35);transition:transform .15s}
+#splash .splash-cards button:active{transform:scale(.94)}
+#splash .splash-cards i{display:flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:15px;background:var(--g);box-shadow:0 8px 18px var(--sh)}
+#splash .sc-l{--g:linear-gradient(135deg,#3b82f6,#6366f1);--sh:rgba(59,130,246,.55)}
+#splash .sc-o{--g:linear-gradient(135deg,#f59e0b,#ef4444);--sh:rgba(245,158,11,.5)}
+#splash .sc-b{--g:linear-gradient(135deg,#10b981,#06b6d4);--sh:rgba(16,185,129,.5)}
+#splash .splash-inner>:nth-child(6){animation-delay:.34s}
+#splash .splash-inner>:nth-child(7){animation-delay:.45s}
+@media (max-height:700px){#splash .splash-logo{width:84px;height:84px;margin-bottom:12px}#splash .splash-title{font-size:36px}#splash .splash-cards{margin-bottom:14px}}
+</style>
+<style>
+.contact-hero{background:#0f172a!important;padding-left:16px!important;padding-right:16px!important}
+.contact-hero::before{height:118px;clip-path:none;background:radial-gradient(rgba(255,255,255,.16) 1px,transparent 1.5px) 0 0/16px 16px,linear-gradient(135deg,#1e3a8a,#2563eb)!important}
+.contact-hero .contact-icon-wrap{width:128px;height:128px;background:linear-gradient(135deg,#60a5fa,#e2e8f0)!important}
+.contact-hero .contact-icon-wrap img{border-color:#0f172a}
+.contact-hero .contact-name{margin:14px 0 6px;font-size:26px;letter-spacing:-.3px}
+.cp-role{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:99px;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.35);color:#93c5fd;font-size:12px;font-weight:800}
+.cp-info{width:100%;margin:18px 0;border-top:1px solid #1e293b;border-bottom:1px solid #1e293b;padding:6px 0;text-align:left}
+.cp-info div{display:flex;align-items:center;gap:12px;padding:8px 2px;color:#cbd5e1;font-size:13px;line-height:1.45}
+.cp-info i{display:flex;color:#60a5fa;flex:none}
+.cp-label{align-self:flex-start;color:#94a3b8;font-size:12px;font-weight:700;margin:0 0 10px 2px}
+.cp-link{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;padding:11px 14px 11px 11px;margin-bottom:10px;border-radius:16px;background:#1e293b;border:1px solid #334155;color:#fff;text-decoration:none;text-align:left;transition:transform .15s}
+.cp-link:active{transform:scale(.97)}
+.cp-link i{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;flex:none}
+.cp-link i svg{width:21px;height:21px}
+.cp-link span{flex:1;display:flex;flex-direction:column;gap:2px}
+.cp-link b{font-size:14px}.cp-link small{font-size:11.5px;color:#94a3b8}
+.cp-link>svg{color:#64748b}
+#splash .splash-cards{margin-top:0;margin-bottom:46px;position:relative;top:-6px}
+@media (max-height:700px){#splash .splash-cards{margin-bottom:26px}}
+</style>
+<style>
+.cp-label{align-self:center;margin-bottom:12px}
+.cp-row{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:330px;margin:0 auto}
+.cp-row .cp-link{flex-direction:column;justify-content:center;gap:11px;width:auto;margin:0;padding:8px 4px 16px;border-radius:999px;text-align:center;background:linear-gradient(180deg,#24324d,#162035);box-shadow:0 10px 22px rgba(0,0,0,.35)}
+.cp-row .cp-link i{width:100%;max-width:72px;height:auto;aspect-ratio:1;border-radius:50%;box-shadow:0 8px 18px color-mix(in srgb,var(--c) 55%,transparent)}
+.cp-row .cp-link i svg{width:28px;height:28px}
+.cp-row .cp-link span{flex:none;align-items:center}
+.cp-row .cp-link b{font-size:12px}
+.cp-row .cp-link>svg{display:none}
+</style>
+<style>
+/* ===== v2.17 Overtime page ===== */
+#overtime .ot-hero{border-radius:24px;background:radial-gradient(rgba(255,255,255,.13) 1px,transparent 1.5px) 0 0/15px 15px,linear-gradient(135deg,#0f172a,#1e3a8a 55%,#4f46e5)!important;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 34px rgba(30,58,138,.38)}
+#overtime .ot-hero-label{opacity:.9;letter-spacing:.2px}
+#overtime .ot-hero-val{font-size:46px;font-variant-numeric:tabular-nums;text-shadow:0 4px 18px rgba(96,165,250,.6)}
+#overtime [id^=rateRow-]{border-radius:14px!important;padding:8px 5px!important;justify-content:center;background:var(--card)!important;box-shadow:inset 0 3px 0 var(--r),0 4px 12px rgba(15,23,42,.08)}
+#overtime #rateRow-modul{--r:#1a56db}#overtime #rateRow-cbc{--r:#7c3aed}#overtime #rateRow-extra{--r:#d97706}
+#overtime #rateRow-skell{--r:#65a30d}#overtime #rateRow-blank{--r:#db2777}#overtime #rateRow-qad{--r:#0891b2}
+#overtime [id^=rate-]{font-size:16px!important;font-weight:900!important;text-align:center}
+#overtime #allRateEditBtn{border-radius:12px!important}
+#overtime .card{border-radius:24px;border:1px solid var(--border);box-shadow:0 10px 28px rgba(30,58,138,.10)}
+#overtime .card-title{padding-bottom:12px;border-bottom:1px solid var(--border)}
+#overtime .form-input,#overtime .form-select{height:50px;box-sizing:border-box;border-radius:14px;font-weight:700}
+#overtime .form-input:focus,#overtime .form-select:focus{border-color:#4f46e5;box-shadow:0 0 0 4px rgba(79,70,229,.14);outline:0}
+#overtime .shift-opt,#overtime .running-opt{border-radius:999px;padding-top:13px;padding-bottom:13px;font-weight:900;letter-spacing:.3px;box-shadow:0 4px 10px rgba(15,23,42,.10);transition:transform .15s,box-shadow .15s}
+#overtime .shift-opt:active,#overtime .running-opt:active{transform:scale(.95)}
+#overtime .shift-opt.active,#overtime .running-opt.active{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.25),0 8px 18px rgba(79,70,229,.25)}
+#overtime .duty-nature-btn,#overtime .duty-type-btn{border-radius:14px;font-weight:800}
+</style>
 </head>
 <body>
 
@@ -1792,6 +1902,7 @@
       <span>Application</span>
     </div>
     <div class="splash-tagline">Track your leaves &amp; overtime with ease</div>
+    <div class="splash-cards"><button type="button" class="sc-l" onclick="goHome();showPage('leave')"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18m-13 6 3 3 5-5"/></svg></i><span>Leave</span></button><button type="button" class="sc-o" onclick="goHome();showPage('overtime')"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i><span>Overtime</span></button><button type="button" class="sc-b" onclick="goHome();showPage('dataio')"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/><path d="M12 18v-6m-3 3 3-3 3 3"/></svg></i><span>Backup</span></button></div>
     <button class="splash-btn" onclick="goHome()">Get Started</button>
   </div>
 </div>
@@ -2272,7 +2383,7 @@
         <div class="form-group">
           <label class="form-label" style="display:flex;align-items:center;gap:5px;">
             Date
-            <span id="otDateTodayBadge" style="font-size:9px;font-weight:800;color:var(--success);background:var(--success-light);padding:2px 6px;border-radius:6px;letter-spacing:0.3px;white-space:nowrap;">📅 Auto</span>
+            <span id="otDateTodayBadge" style="font-size:9px;font-weight:800;color:var(--success);background:var(--success-light);padding:2px 6px;border-radius:6px;letter-spacing:0.3px;white-space:nowrap;">Auto</span>
           </label>
           <input class="form-input" id="otDate" type="date" oninput="handleOTDateInput()">
         </div>
@@ -2511,7 +2622,7 @@
         <button class="btn cs-btn" onclick="cloudRestorePrev()" style="width:100%;padding:11px;background:transparent;color:var(--text);border:1.5px solid var(--border);border-radius:12px;font-size:13px;font-weight:800;cursor:pointer;"><svg class="cs-i" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>আগের data ফিরিয়ে আনুন</button>
       </div>
       <div id="cloudMsg" style="display:none;font-size:12px;font-weight:700;margin-top:10px;line-height:1.5;"></div>
-      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.11</div>
+      <div style="margin-top:12px;font-size:11px;color:var(--text-secondary);text-align:center;">Leave Count v2.17</div>
     </div>
 
     <!-- Rescue Card (v2.11) -->
@@ -2642,50 +2753,25 @@
              style="width:100%;height:100%;border-radius:22px;object-fit:cover;display:block;">
       </div>
 
-      <div class="admin-icon-wrap">
-        <div class="admin-icon-ring">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3 17L5 7L9.5 11.5L12 5L14.5 11.5L19 7L21 17H3Z" fill="#FFD700" stroke="#FFA500" stroke-width="1.2" stroke-linejoin="round"/>
-            <rect x="3" y="17" width="18" height="2.5" rx="1.25" fill="#FFA500"/>
-          </svg>
-        </div>
-      </div>
-      <div class="admin-badge">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <polyline points="9 12 11 14 15 10"/>
-        </svg>
-        ⚡ Admin
-      </div>
       <div class="contact-name">Rakib Hossain</div>
-      <div class="contact-desc">
-        Student | Passionate Tech Learner 💻 <br>
-        I love building useful apps & learning new tech 🚀
-      </div>
-
-      <div style="display:flex;gap:10px;width:100%;justify-content:center;margin-bottom:10px;">
-        <a href="https://t.me/rakiib" target="_blank" rel="noopener noreferrer" class="tg-btn" style="flex:1;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+<div class="cp-role"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>App Admin &amp; Developer</div>
+<div class="cp-info">
+<div><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></i><span>Student · Passionate Tech Learner</span></div>
+<div><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg></i><span>I love building useful apps &amp; learning new tech</span></div>
+</div>
+<div class="cp-label">Get in touch</div>
+<div class="cp-row">
+<a class="cp-link" href="https://t.me/rakiib" target="_blank" rel="noopener noreferrer"><i style="background:#229ED9;--c:#229ED9"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
-          </svg>
-          Telegram
-        </a>
-        <a href="https://wa.me/8801571230741" target="_blank" rel="noopener noreferrer" class="tg-btn" style="flex:1;background:#25D366;color:white;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          </svg></i><span><b>Telegram</b></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
+<a class="cp-link" href="https://wa.me/8801571230741" target="_blank" rel="noopener noreferrer"><i style="background:#1fbd5a;--c:#1fbd5a"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/>
-          </svg>
-          WhatsApp
-        </a>
-      </div>
-
-      <a href="https://www.facebook.com/share/1DvhenmHEt/" target="_blank" rel="noopener noreferrer"
-        class="tg-btn"
-        style="background:#1877F2;color:white;width:100%;justify-content:center;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          </svg></i><span><b>WhatsApp</b></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
+<a class="cp-link" href="https://www.facebook.com/share/1DvhenmHEt/" target="_blank" rel="noopener noreferrer"><i style="background:#1877F2;--c:#1877F2"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-        </svg>
-        Facebook
-      </a>
+        </svg></i><span><b>Facebook</b></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></a>
+</div>
+
     </div>
 
 
@@ -4957,6 +5043,23 @@ if (!configured || fbLoadFailed) {
     if (this === localStorage && typeof k === 'string' && k.startsWith('lc_')) markDirty();
   };
 
+  // ================= v2.12: ৭ দিনের ক্লাউড ইতিহাস (users/{uid}/history/d0..d6) =================
+  let histChain = Promise.resolve();
+  const dayKey = t => new Date(Number(t)).toDateString();
+  const score = d => { const x = summarize(d); return x.ot + x.lv; };
+  function saveHistory(v) {
+    if (!user || !v || !v.updatedAt || !hasRealData(v.data)) return;
+    const uid = user.uid;
+    histChain = histChain.then(async () => {
+      const ref = doc(db, 'users', uid, 'history', 'd' + new Date(Number(v.updatedAt)).getDay());
+      const s = await getDocFromServer(ref);
+      const old = s.exists() ? s.data() : null;
+      if (old && old.updatedAt >= v.updatedAt) return;
+      if (old && dayKey(old.updatedAt) === dayKey(v.updatedAt) && score(old.data) > score(v.data)) return;   // দিনের বড় কপিটা থাকবে
+      await setDoc(ref, { data: v.data, updatedAt: v.updatedAt });
+    }).catch(e => console.warn('history', e && e.code));
+  }
+
   async function upload(force) {
     if (!user) return;
     if (!ready) return;   // v2.4: ক্লাউড একবার যাচাই হওয়ার আগে কিছু আপলোড নয়
@@ -4986,6 +5089,7 @@ if (!configured || fbLoadFailed) {
       sizeWarned = false;
       const ts = Date.now();
       status('⏳ আপলোড হচ্ছে...');
+      saveHistory(lastRemote);   // ওপরে লেখার আগে আগের কপি রাখো
       await setDoc(doc(db, 'users', user.uid), {
         data, updatedAt: ts,
         profile: { name: user.displayName || '', email: user.email || '', photo: user.photoURL || '' }
@@ -4994,6 +5098,7 @@ if (!configured || fbLoadFailed) {
       if (mySeq === seq) rawRemove.call(localStorage, K_DIRTY);   // মাঝখানে নতুন বদল হলে dirty থাকবে
       cloudHasData = hasRealData(data);
       lastRemote = { data, updatedAt: ts };
+      saveHistory(lastRemote);
       status('✅ ক্লাউডে সেভ হয়েছে • ' + new Date(ts).toLocaleTimeString() + (bytes > 700000 ? ' • ডেটা সীমার কাছাকাছি, Backup রাখুন' : ''));
     } catch (e) {
       status('⚠️ সিঙ্ক হয়নি — নেট এলে আবার চেষ্টা হবে' + (e && e.code ? ' (' + e.code + ')' : ''));
@@ -5092,6 +5197,7 @@ if (!configured || fbLoadFailed) {
       }
       const remote = snap.data();
       lastRemote = remote;
+      saveHistory(remote);
       cloudHasData = hasRealData(remote.data);
       const sameUser = prevUid === user.uid;
 
@@ -5285,14 +5391,22 @@ if (!configured || fbLoadFailed) {
   window.rescueCloud = async function () {
     if (!user) { rescueNote('warn', 'আগে উপরে Google দিয়ে লগইন করুন।'); return; }
     rescueNote('busy', 'ক্লাউডে খোঁজা হচ্ছে...');
+    const uid = user.uid, found = [];
+    let histErr = '';
     try {
-      const snap = await getDocFromServer(doc(db, 'users', user.uid));
-      if (!snap.exists()) { rescueNote('err', 'ক্লাউডে এই অ্যাকাউন্টের কোনো ডকুমেন্ট নেই। (ID: ' + user.uid.slice(0, 8) + '…)'); return; }
-      const r = snap.data();
-      if (!hasRealData(r.data)) { rescueNote('warn', 'ক্লাউডে ডকুমেন্ট আছে, কিন্তু ভেতরে Leave / Overtime / Employee data নেই। শেষ আপডেট: ' + fmtTs(r.updatedAt)); return; }
-      const out = $('rescueOut'); out.textContent = '';
-      out.appendChild(rescueRow(IC.cloud, 'ক্লাউডের data', r.data, r.updatedAt, 'শেষ আপডেট', () => rescueApply(r.data, r.updatedAt, 'ক্লাউডের data', true)));
-    } catch (e) { rescueNote('err', 'ক্লাউডে পৌঁছানো যায়নি (' + ((e && e.code) || 'error') + ')। নেট ঠিক করে আবার চেষ্টা করুন।'); }
+      const snap = await getDocFromServer(doc(db, 'users', uid));
+      if (snap.exists() && hasRealData(snap.data().data)) found.push({ name: 'ক্লাউডের এখনকার data', r: snap.data() });
+    } catch (e) { rescueNote('err', 'ক্লাউডে পৌঁছানো যায়নি (' + ((e && e.code) || 'error') + ')। নেট ঠিক করে আবার চেষ্টা করুন।'); return; }
+    try {
+      const snaps = await Promise.all([0, 1, 2, 3, 4, 5, 6].map(i => getDocFromServer(doc(db, 'users', uid, 'history', 'd' + i))));
+      snaps.filter(x => x.exists()).map(x => x.data()).sort((p, q) => q.updatedAt - p.updatedAt).forEach(r => {
+        if (hasRealData(r.data) && !found.some(f => sameData(f.r.data, r.data))) found.push({ name: 'পুরনো কপি', r });
+      });
+    } catch (e) { histErr = (e && e.code) || 'error'; }
+    if (!found.length) { rescueNote('warn', 'ক্লাউডে কোনো data পাওয়া যায়নি।' + (histErr ? ' ইতিহাস পড়া যায়নি (' + histErr + ')।' : '')); return; }
+    const out = $('rescueOut'); out.textContent = '';
+    found.forEach(f => out.appendChild(rescueRow(IC.cloud, f.name, f.r.data, f.r.updatedAt, 'সেভের সময়', () => rescueApply(f.r.data, f.r.updatedAt, f.name, false))));
+    if (histErr) { const p = document.createElement('div'); p.textContent = '⚠️ ইতিহাস পড়া যায়নি (' + histErr + ')। Firestore Rules দেখুন।'; p.style.fontSize = '12px'; out.appendChild(p); }
   };
   function idbSafetyCopy() {
     return new Promise(res => {
@@ -5392,6 +5506,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }
   window.addEventListener('storage', renderHomeSummary);
 })();
+</script>
+<script>
+(function(){function sky(){var e=document.querySelector('#home .home-header');if(!e)return;var h=new Date().getHours();e.dataset.sky=h>=5&&h<10?'morning':h>=10&&h<16?'day':h>=16&&h<19?'evening':'night';}sky();setInterval(sky,60000);})();
 </script>
 </body>
 </html>
